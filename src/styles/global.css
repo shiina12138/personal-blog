@@ -234,7 +234,7 @@ img {
   min-height: 430px;
   display: flex;
   align-items: center;
-  background: url(/images/hero-bg.png) center 42% / cover no-repeat;
+  background: url(/images/hero-bg.webp) center 42% / cover no-repeat;
 }
 
 .hero::before {
@@ -950,6 +950,125 @@ img {
 
 .footer-love {
   color: #e879b9;
+}
+
+/* ---------- 投稿页 ---------- */
+
+.upload-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.5rem;
+  padding-bottom: 3rem;
+}
+
+.upload-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.6rem;
+  font-size: 1.05rem;
+  font-family: var(--serif);
+}
+
+.upload-hint {
+  margin: 0 0 1rem;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.75;
+}
+
+.upload-card form p {
+  margin: 0.7rem 0;
+}
+
+.upload-card label {
+  display: block;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  margin-bottom: 0.3rem;
+}
+
+.upload-card input,
+.upload-card textarea {
+  width: 100%;
+  padding: 0.6rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.92rem;
+  outline: none;
+  transition: border-color 0.2s ease;
+  resize: vertical;
+}
+
+.upload-card input:focus,
+.upload-card textarea:focus {
+  border-color: var(--accent);
+}
+
+.hp-field {
+  position: absolute;
+  left: -9999px;
+  opacity: 0;
+}
+
+.upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+  padding: 0.6rem 1.4rem;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent-strong), #7c6cf0);
+  color: #fff;
+  font-size: 0.95rem;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(139, 92, 246, 0.4);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.upload-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(139, 92, 246, 0.55);
+}
+
+.upload-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.upload-btn-ghost {
+  background: transparent;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  box-shadow: none;
+}
+
+.upload-steps {
+  margin: 0 0 1rem;
+  padding-left: 1.2em;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.upload-steps li {
+  margin: 0.45em 0;
+}
+
+.upload-success {
+  margin: 0.8rem 0 0;
+  color: #7ee2a8;
+  font-size: 0.9rem;
+}
+
+.upload-error {
+  margin: 0.8rem 0 0;
+  color: #f08a9b;
+  font-size: 0.9rem;
 }
 
 /* ---------- 移动端 ---------- */

@@ -1,0 +1,148 @@
+/* ============================================
+   Decap CMS 后台皮肤 · 紫藤夜色
+   与前台 global.css 同一套配色，让后台不再风格分裂
+   ============================================ */
+
+:root {
+  color-scheme: dark;
+  --wz-bg: #141021;
+  --wz-bg-card: #1f1935;
+  --wz-bg-raised: #251d3d;
+  --wz-text: #ece9f7;
+  --wz-text-muted: #9d94b8;
+  --wz-accent: #8b5cf6;
+  --wz-accent-light: #a78bfa;
+  --wz-border: rgba(167, 139, 250, 0.18);
+}
+
+body {
+  background: var(--wz-bg) !important;
+  color: var(--wz-text);
+}
+
+/* ---------- 顶栏 ---------- */
+
+[class*="nc-appBar"],
+[class*="nc-appBar"] [class*="nc-button"] {
+  background: #1b1530 !important;
+}
+
+/* ---------- 侧边导航 ---------- */
+
+[class*="nc-sidebar"],
+[class*="nc-sidebar"] nav {
+  background: #171226 !important;
+  border-right: 1px solid var(--wz-border) !important;
+}
+
+[class*="nc-sidebar"] [class*="nc-active"] {
+  background: var(--wz-accent) !important;
+  color: #fff !important;
+}
+
+/* ---------- 主区域 / 列表 / 卡片 ---------- */
+
+[class*="nc-app-main"],
+[class*="nc-appMain"],
+[class*="nc-collectionPage"],
+[class*="nc-entryListing"],
+[class*="nc-workflow"],
+[class*="nc-dashboard"] {
+  background: var(--wz-bg) !important;
+}
+
+[class*="nc-entryListing"] [class*="nc-column"],
+[class*="nc-card"],
+[class*="nc-entryCard"],
+[class*="nc-workflowList"] [class*="nc-column"] {
+  background: var(--wz-bg-card) !important;
+  border: 1px solid var(--wz-border) !important;
+  border-radius: 12px !important;
+}
+
+[class*="nc-card"] *,
+[class*="nc-entryCard"] * {
+  color: var(--wz-text);
+}
+
+/* ---------- 工具栏 / 编辑器 ---------- */
+
+[class*="nc-toolbar"],
+[class*="nc-editor-controlBar"],
+[class*="nc-editor-defaultHeader"],
+[class*="nc-editor-footer"] {
+  background: var(--wz-bg-raised) !important;
+  border-color: var(--wz-border) !important;
+}
+
+[class*="nc-editor-visualEditor"],
+[class*="nc-editor-controlPane"],
+[class*="nc-entryEditor"] {
+  background: var(--wz-bg) !important;
+}
+
+[class*="nc-toolbar"] button,
+[class*="nc-toolbar"] [class*="nc-button"] {
+  color: var(--wz-text-muted) !important;
+}
+
+[class*="nc-toolbar"] button:hover,
+[class*="nc-toolbar"] [class*="nc-button"]:hover {
+  color: var(--wz-accent-light) !important;
+}
+
+/* ---------- 表单控件 ---------- */
+
+[class*="nc-controlPane"] input,
+[class*="nc-controlPane"] textarea,
+[class*="nc-input"],
+[class*="nc-select"] select {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid var(--wz-border) !important;
+  border-radius: 8px !important;
+  color: var(--wz-text) !important;
+}
+
+[class*="nc-controlPane"] input:focus,
+[class*="nc-controlPane"] textarea:focus,
+[class*="nc-input"]:focus {
+  border-color: var(--wz-accent) !important;
+}
+
+[class*="nc-label"],
+[class*="nc-controlPane"] label {
+  color: var(--wz-text-muted) !important;
+}
+
+/* ---------- 按钮 ---------- */
+
+[class*="nc-button"][class*="primary"],
+[class*="nc-button"].primary,
+[class*="nc-toolbar"] [class*="primary"] {
+  background: linear-gradient(135deg, #8b5cf6, #7c6cf0) !important;
+  color: #fff !important;
+  border: none !important;
+}
+
+/* ---------- 工作流看板列标题 ---------- */
+
+[class*="nc-workflowList"] [class*="nc-column"] h3,
+[class*="nc-columnHeader"] {
+  color: var(--wz-accent-light) !important;
+}
+
+/* ---------- 滚动条 ---------- */
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(167, 139, 250, 0.25);
+  border-radius: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}

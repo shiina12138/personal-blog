@@ -2,21 +2,35 @@ backend:
   name: git-gateway
   branch: main
 
+# 编辑工作流：成员写的文章先进入「草稿」，站长审核后才能发布
+publish_mode: editorial_workflow
+
+# 界面语言与站点信息
+locale: zh_Hans
+site_url: https://personal-blog-wdm5.netlify.app
+display_url: 紫藤回忆录
+
 media_folder: public/images
 public_folder: /images
 
 # 字段必须与 src/content.config.ts 中定义的 frontmatter schema 一致
 collections:
   - name: "blog"
-    label: "文章"
+    label: "回忆文章"
+    label_singular: "回忆"
     folder: "src/content/blog"
     create: true
     slug: "{{slug}}"
+    editor:
+      preview: false
     fields:
-      - { label: "标题", name: "title", widget: "string" }
+      - { label: "标题", name: "title", widget: "string", hint: "给这份回忆起个名字" }
       - { label: "发布日期", name: "date", widget: "datetime" }
-      - { label: "作者", name: "author", widget: "string", default: "Shiina", required: false }
-      - { label: "封面", name: "cover", widget: "image", required: false }
-      - { label: "标签", name: "tags", widget: "list", required: false }
-      - { label: "摘要", name: "description", widget: "text", required: false }
-      - { label: "正文", name: "body", widget: "markdown" }
+      - { label: "作者/署名", name: "author", widget: "string", default: "Shiina", required: false, hint: "留空则显示「匿名回忆人」" }
+      - { label: "封面", name: "cover", widget: "image", required: false, hint: "会作为卡片大图与相册墙的第一张照片" }
+      - { label: "标签", name: "tags", widget: "list", required: false, hint: "例如：随笔、毕业、日常" }
+      - { label: "摘要", name: "description", widget: "text", required: false, hint: "显示在卡片上的一段简介，1~2 句话" }
+      - label: "正文"
+        name: "body"
+        widget: "markdown"
+        hint: "点编辑器工具栏的图片按钮即可在正文中插入/上传照片，照片会自动出现在相册墙"

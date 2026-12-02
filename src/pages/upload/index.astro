@@ -1,0 +1,111 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import Sidebar from "../../components/Sidebar.astro";
+import { SITE_TITLE } from "../../consts";
+---
+
+<BaseLayout title="投稿回忆" description={`向 ${SITE_TITLE} 投稿你的回忆，审核通过后展示在首页与相册墙`}>
+  <div class="page-body">
+    <div class="layout">
+      <div class="layout-main">
+        <section class="tag-page-header">
+          <h1>📮 投稿回忆</h1>
+          <p>两条通道任选：访客直接留言投稿，或成为成员登录后台写作</p>
+        </section>
+
+        <div class="upload-grid">
+          <!-- 通道一：访客免登录投稿 -->
+          <section class="side-box upload-card">
+            <h3><span>💌</span>访客投稿（无需登录）</h3>
+            <p class="upload-hint">
+              写下你想收藏的一段回忆，提交后会进入站长的审核信箱，通过后就会展示在网站上。
+              想传照片？联系站长成为成员，用下面的写作通道。
+            </p>
+            <form name="memory-submission" method="POST" data-netlify="true" netlify-honeypot="bot-field" id="upload-form">
+              <input type="hidden" name="form-name" value="memory-submission" />
+              <p class="hp-field">
+                <label>别填这里 <input name="bot-field" /></label>
+              </p>
+              <p>
+                <label for="f-name">署名 *</label>
+                <input id="f-name" name="name" type="text" required maxlength="30" placeholder="你的名字或昵称" />
+              </p>
+              <p>
+                <label for="f-contact">联系方式（选填，方便站长联系你）</label>
+                <input id="f-contact" name="contact" type="text" maxlength="60" placeholder="微信 / 邮箱 / QQ" />
+              </p>
+              <p>
+                <label for="f-title">回忆标题 *</label>
+                <input id="f-title" name="title" type="text" required maxlength="60" placeholder="给这段回忆起个名字" />
+              </p>
+              <p>
+                <label for="f-body">回忆内容 *</label>
+                <textarea id="f-body" name="body" rows="8" required maxlength="5000" placeholder="写下你的故事……"></textarea>
+              </p>
+              <button class="upload-btn" type="submit">🌸 提交回忆</button>
+              <p class="upload-success" id="upload-success" hidden>
+                🎉 投稿成功！站长审核后会尽快展示，感谢分享～
+              </p>
+              <p class="upload-error" id="upload-error" hidden>
+                提交失败，请稍后再试或直接联系站长。
+              </p>
+            </form>
+          </section>
+
+          <!-- 通道二：成员写作 -->
+          <section class="side-box upload-card">
+            <h3><span>✏️</span>成员写作（支持图片上传）</h3>
+            <p class="upload-hint">
+              受邀成员可以登录后台，用完整的编辑器写作：支持在正文中
+              <strong>插入和上传照片</strong>、设置封面、标签等。
+              写好后点击「保存」会进入 <strong>待审核（草稿）</strong> 状态，
+              站长在后台审核通过后才会正式发布。
+            </p>
+            <ul class="upload-steps">
+              <li>① 联系站长把你的邮箱加为站点成员</li>
+              <li>② 点下方按钮进入后台并登录</li>
+              <li>③ 写好回忆点「保存」，等待审核</li>
+            </ul>
+            <a class="upload-btn upload-btn-ghost" href="/admin/">🔐 进入写作后台</a>
+          </section>
+        </div>
+      </div>
+      <Sidebar />
+    </div>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var form = document.getElementById("upload-form");
+      if (!form) return;
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var data = new FormData(form);
+        var btn = form.querySelector(".upload-btn");
+        btn.disabled = true;
+        btn.textContent = "提交中…";
+        fetch("/", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams(/** @type {any} */ (data)).toString(),
+        })
+          .then(function (res) {
+            if (!res.ok) throw new Error("bad status");
+            form.querySelectorAll("input, textarea, button").forEach(function (el) {
+              if (el.tagName !== "BUTTON" || !el.classList.contains("upload-btn")) el.value = "";
+            });
+            document.getElementById("upload-success").hidden = false;
+            document.getElementById("upload-error").hidden = true;
+          })
+          .catch(function () {
+            document.getElementById("upload-error").hidden = false;
+            document.getElementById("upload-success").hidden = true;
+          })
+          .finally(function () {
+            btn.disabled = false;
+            btn.textContent = "🌸 提交回忆";
+          });
+      });
+    })();
+  </script>
+</BaseLayout>

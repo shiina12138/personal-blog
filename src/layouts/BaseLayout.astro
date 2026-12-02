@@ -1,13 +1,14 @@
 ---
 import "../styles/global.css";
 import { getCollection } from "astro:content";
-import { SITE_TITLE, DEFAULT_AUTHOR } from "../consts";
+import { SITE_TITLE } from "../consts";
 
 interface Props {
   title: string;
   description?: string;
+  preloadHero?: boolean;
 }
-const { title, description } = Astro.props;
+const { title, description, preloadHero = false } = Astro.props;
 const pageTitle = title === SITE_TITLE ? title : `${title} · ${SITE_TITLE}`;
 
 // 搜索索引：全站文章（标题 + 链接）
@@ -20,6 +21,7 @@ const navItems = [
   { href: "/", label: "首页", icon: "🏠" },
   { href: "/gallery/", label: "相册墙", icon: "🖼️" },
   { href: "/tags/", label: "标签", icon: "🏷️" },
+  { href: "/upload/", label: "投稿", icon: "📮" },
   { href: "/about/", label: "关于", icon: "ℹ️" },
 ];
 const isActive = (href: string) =>
@@ -36,6 +38,7 @@ const isActive = (href: string) =>
       rel="icon"
       href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌸</text></svg>"
     />
+    {preloadHero && <link rel="preload" as="image" href="/images/hero-bg.webp" />}
     <title>{pageTitle}</title>
   </head>
   <body>
@@ -64,8 +67,8 @@ const isActive = (href: string) =>
             />
             <div class="search-dropdown" id="search-dropdown" hidden></div>
           </div>
-          <a class="avatar-link" href="/admin/" title="进入后台写作">
-            <img src="/images/avatar.png" alt="站长头像" />
+          <a class="avatar-link" href="/admin/" title="后台管理（审核回忆）">
+            <img src="/images/avatar.webp" alt="站长头像" width="36" height="36" />
           </a>
         </div>
       </div>
@@ -75,7 +78,7 @@ const isActive = (href: string) =>
       <slot />
     </main>
 
-    <a class="fab" href="/admin/" title="写一篇新文章">✏️</a>
+    <a class="fab" href="/upload/" title="投稿一份回忆">📮</a>
 
     <footer class="site-footer">
       <div class="footer-inner">
@@ -85,7 +88,7 @@ const isActive = (href: string) =>
         </p>
         <p style="margin:0">
           <span class="footer-love">♥</span> 致我们永不散场的青春 <span class="footer-love">♥</span>
-          <span style="opacity:.6"> · © {new Date().getFullYear()} {DEFAULT_AUTHOR}</span>
+          <span style="opacity:.6"> · © {new Date().getFullYear()} {SITE_TITLE}</span>
         </p>
       </div>
     </footer>
@@ -107,7 +110,7 @@ const isActive = (href: string) =>
             return p.title.toLowerCase().indexOf(kw) !== -1;
           });
           if (hits.length === 0) {
-            box.innerHTML = '<p class="search-empty">没有找到相关文章</p>';
+            box.innerHTML = '<p class="search-empty">没有找到相关回忆</p>';
           } else {
             hits.slice(0, 8).forEach(function (p) {
               var a = document.createElement("a");

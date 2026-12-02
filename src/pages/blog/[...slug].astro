@@ -3,6 +3,7 @@ import { getCollection, render } from "astro:content";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import Comment from "../../components/Comment.astro";
 import { DEFAULT_AUTHOR } from "../../consts";
+import { img } from "../../lib/images";
 
 export async function getStaticPaths() {
   const posts = await getCollection("blog");
@@ -25,7 +26,7 @@ const author = post.data.author ?? DEFAULT_AUTHOR;
         <h1>{post.data.title}</h1>
         <div class="post-meta">
           <span class="meta-author">
-            <img src="/images/avatar.png" alt="" />{author}
+            <img src="/images/avatar.webp" alt="" width="20" height="20" />{author}
           </span>
           <time datetime={post.data.date.toISOString()}>
             {post.data.date.toLocaleDateString("zh-CN", {
@@ -39,7 +40,7 @@ const author = post.data.author ?? DEFAULT_AUTHOR;
       </header>
       {
         post.data.cover && (
-          <img class="article-cover" src={post.data.cover} alt={post.data.title} />
+          <img class="article-cover" src={img(post.data.cover, 1200)} alt={post.data.title} />
         )
       }
       <div class="prose">

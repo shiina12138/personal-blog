@@ -10,21 +10,30 @@ import {
   HERO_SUBTITLE,
   HERO_POEM_LINES,
 } from "../consts";
+import { img, extractImages } from "../lib/images";
 
 const posts = (await getCollection("blog")).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
 );
-const galleryCovers = posts.filter((p) => p.data.cover).slice(0, 8);
+
+// 精选相册：封面 + 正文里的插图都算
+const galleryItems = posts.flatMap((p) => {
+  const urls = [p.data.cover, ...extractImages(p.body)].filter(
+    (u): u is string => Boolean(u)
+  );
+  return [...new Set(urls)].map((url) => ({ url, title: p.data.title, postId: p.id }));
+});
+const featured = galleryItems.slice(0, 8);
 ---
 
-<BaseLayout title={SITE_TITLE} description={SITE_DESCRIPTION}>
+<BaseLayout title={SITE_TITLE} description={SITE_DESCRIPTION} preloadHero={true}>
   <!-- Hero 大图横幅 -->
   <section class="hero">
     <div class="hero-inner">
       <div class="hero-text">
         <h1 class="hero-title">{HERO_TITLE}</h1>
         <p class="hero-sub">{HERO_SUBTITLE}</p>
-        <a class="hero-cta" href="/admin/">✏️ 写下新的回忆</a>
+        <a class="hero-cta" href="/upload/">📮 上传我的回忆</a>
       </div>
       <p class="hero-poem">
         {HERO_POEM_LINES.map((line) => <span>{line}</span>)}
@@ -53,7 +62,7 @@ const galleryCovers = posts.filter((p) => p.data.cover).slice(0, 8);
 
         <!-- 精选相册 -->
         {
-          galleryCovers.length > 0 && (
+          featured.length > 0 && (
             <section class="section">
               <div class="section-head">
                 <h2>
@@ -64,14 +73,14 @@ const galleryCovers = posts.filter((p) => p.data.cover).slice(0, 8);
                 </a>
               </div>
               <div class="gallery-grid">
-                {galleryCovers.map((post) => (
+                {featured.map((item) => (
                   <a
                     class="gallery-item"
-                    href={`/blog/${post.id}/`}
-                    title={post.data.title}
+                    href={`/blog/${item.postId}/`}
+                    title={item.title}
                   >
-                    <img src={post.data.cover} alt={post.data.title} loading="lazy" />
-                    <span class="gallery-title">{post.data.title}</span>
+                    <img src={img(item.url, 480)} alt={item.title} loading="lazy" decoding="async" />
+                    <span class="gallery-title">{item.title}</span>
                   </a>
                 ))}
               </div>

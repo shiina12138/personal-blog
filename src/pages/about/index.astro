@@ -10,27 +10,32 @@ import { SITE_TITLE, OWNER } from "../../consts";
       <div class="layout-main">
         <section class="tag-page-header">
           <h1>ℹ️ 关于本站</h1>
-          <p>一座紫藤花下的小站</p>
+          <p>一座紫藤花下的回忆收录站</p>
         </section>
         <div class="prose">
           <h2>这是哪里？</h2>
           <p>
-            这里是 {SITE_TITLE}——一个用来存放文字与照片的角落。
-            记录不是结束，而是另一段回忆的开始。
+            {SITE_TITLE}不是一个人的博客，而是<strong>大家共同的回忆集散地</strong>。
+            每一份投稿都会经过站长审核后正式展示，出现在首页、相册墙和标签归档里。
           </p>
+          <h2>怎么投稿？</h2>
+          <ul>
+            <li>💌 <strong>访客投稿</strong>：<a href="/upload/">投稿页</a> 填写表单即可，无需登录，站长审核后发布</li>
+            <li>✏️ <strong>成员写作</strong>：受邀成员登录后台用完整编辑器写作，支持正文插入/上传照片；作品先进入「待审核」草稿，站长通过后正式发布</li>
+            <li>🖼️ <strong>照片收录</strong>：封面图与正文里的照片都会自动进入相册墙</li>
+          </ul>
+          <h2>浏览</h2>
+          <ul>
+            <li>🏠 <strong>首页</strong>：最新回忆与精选相册</li>
+            <li>🖼️ <strong>相册墙</strong>：所有照片汇聚成墙，点图直达回忆</li>
+            <li>🏷️ <strong>标签</strong>：按话题分类浏览</li>
+            <li>🔍 <strong>搜索</strong>：顶栏搜索框输入关键词直达</li>
+          </ul>
           <h2>站长</h2>
           <p>
             <strong>{OWNER.name}</strong>｜{OWNER.role}<br />
             {OWNER.bio}
           </p>
-          <h2>怎么玩？</h2>
-          <ul>
-            <li>🏠 <strong>首页</strong>：最新文章与精选相册</li>
-            <li>🖼️ <strong>相册墙</strong>：所有封面照片汇聚成墙，点图直达文章</li>
-            <li>🏷️ <strong>标签</strong>：按话题分类浏览</li>
-            <li>🔍 <strong>搜索</strong>：顶栏搜索框输入关键词直达文章</li>
-            <li>✏️ <strong>写作</strong>：点右上角头像或右下角悬浮按钮进入后台</li>
-          </ul>
           <blockquote>
             <p>愿多年后再回来翻看，一切都还鲜活。</p>
           </blockquote>

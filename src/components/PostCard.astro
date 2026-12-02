@@ -1,9 +1,11 @@
 ---
 // 文章卡片：参考图同款竖版卡片，首页与标签页共用
 import { DEFAULT_AUTHOR } from "../consts";
+import { img } from "../lib/images";
 
 interface Post {
   id: string;
+  body?: string;
   data: {
     title: string;
     date: Date;
@@ -24,7 +26,7 @@ const dateStr = post.data.date.toISOString().slice(0, 10);
   <a class="post-card-cover" href={`/blog/${post.id}/`} tabindex="-1" aria-hidden="true">
     {
       post.data.cover ? (
-        <img src={post.data.cover} alt="" loading="lazy" />
+        <img src={img(post.data.cover, 640)} alt="" loading="lazy" decoding="async" width="640" height="400" />
       ) : (
         <div class="cover-fallback">🌸</div>
       )
@@ -40,7 +42,7 @@ const dateStr = post.data.date.toISOString().slice(0, 10);
     {post.data.description && <p class="post-excerpt">{post.data.description}</p>}
   </div>
   <div class="post-card-footer">
-    <img class="footer-avatar" src="/images/avatar.png" alt="" loading="lazy" />
+    <img class="footer-avatar" src="/images/avatar.webp" alt="" loading="lazy" width="22" height="22" />
     <span class="footer-author">{post.data.author ?? DEFAULT_AUTHOR}</span>
     <time datetime={post.data.date.toISOString()}>{dateStr}</time>
   </div>

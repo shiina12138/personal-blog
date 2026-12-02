@@ -1,0 +1,214 @@
+---
+import { getCollection } from "astro:content";
+import type { GetStaticPaths } from "astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import Sidebar from "../../components/Sidebar.astro";
+import { img, extractImages } from "../../lib/images";
+
+export const getStaticPaths = (async ({ paginate }) => {
+  const posts = (await getCollection("blog")).sort(
+    (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
+  );
+
+  // 每篇文章聚合为一个相册：封面 + 全部插图（去重）
+  const albums = posts.map((p) => {
+    const urls = [p.data.cover, ...extractImages(p.body)].filter(
+      (u): u is string => Boolean(u)
+    );
+    const unique = [...new Set(urls)];
+    return {
+      postId: p.id,
+      title: p.data.title,
+      date: p.data.date,
+      cover: unique[0] as string | undefined,
+      count: unique.length,
+    };
+  });
+
+  // 没有任何照片的文章不进入相册墙
+  const withPhotos = albums.filter((a) => a.count > 0);
+
+  const bigAlbums = withPhotos.filter((a) => a.count > 30);
+  const smallAlbums = withPhotos.filter((a) => a.count <= 30);
+  const totalPhotos = withPhotos.reduce((s, a) => s + a.count, 0);
+
+  return paginate(smallAlbums, {
+    pageSize: 15,
+    props: { bigAlbums, totalPhotos, albumCount: withPhotos.length },
+  });
+}) satisfies GetStaticPaths;
+
+const { page } = Astro.props;
+const { bigAlbums, totalPhotos, albumCount } = Astro.props;
+
+// 星星初始位置：网格槽位 + 基于标题的伪随机抖动（构建时确定，刷新不跳）
+function hash(str: string): number {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+  return h;
+}
+const COLS = 5;
+const starPos = bigAlbums.map((a, i) => {
+  const h1 = hash(a.postId);
+  const h2 = hash(a.title + "y");
+  const col = i % COLS;
+  const row = Math.floor(i / COLS) % Math.max(1, Math.ceil(bigAlbums.length / COLS));
+  const jx = ((h1 % 100) / 100 - 0.5) * (90 / COLS);
+  const jy = ((h2 % 100) / 100 - 0.5) * 22;
+  return {
+    x: Math.min(95, Math.max(5, ((col + 0.5) / COLS) * 100 + jx)),
+    y: Math.min(88, Math.max(12, ((row + 0.5) / Math.ceil(bigAlbums.length / COLS)) * 100 + jy)),
+  };
+});
+---
+
+<BaseLayout title="相册墙" description="所有回忆汇聚成星图与相册：每个回忆一枚封面，点进去看全部照片">
+  <div class="page-body">
+    <div class="layout">
+      <div class="layout-main">
+        <section class="tag-page-header">
+          <h1>🖼️ 相册墙</h1>
+          <p>
+            共 {totalPhotos} 张照片 · {albumCount} 个相册（每个回忆显示一枚封面，点击进入查看全部照片）
+          </p>
+        </section>
+
+        {
+          bigAlbums.length > 0 && (
+            <section class="starfield-section">
+              <h2 class="starfield-title">✨ 星图相册</h2>
+              <p class="starfield-hint">
+                超过 30 张照片的回忆化作星辰：悬浮查看封面，拖动摆放位置，点击进入相册
+              </p>
+              <div class="starfield" id="starfield">
+                {bigAlbums.map((a, i) => (
+                  <a
+                    class="star"
+                    href={`/blog/${a.postId}/`}
+                    title={a.title}
+                    data-flip={starPos[i].y < 38 ? "1" : undefined}
+                    style={`--x:${starPos[i].x}%;--y:${starPos[i].y}%;--tw:${(hash(a.postId) % 20) / 10 + 1.8}s;--td:-${(hash(a.title) % 30) / 10}s;`}
+                  >
+                    <span class="star-core" />
+                    <span class="star-card">
+                      <span class="star-card-img">
+                        <img data-src={img(a.cover, 320)} alt={a.title} />
+                      </span>
+                      <strong>{a.title}</strong>
+                      <em>{a.count} 张照片 · 点击进入</em>
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          )
+        }
+
+        {
+          page.data.length > 0 ? (
+            <div class="gallery-grid">
+              {page.data.map((item) => (
+                <a
+                  class="gallery-item"
+                  href={`/blog/${item.postId}/`}
+                  title={item.title}
+                >
+                  {item.cover ? (
+                    <img src={img(item.cover, 480)} alt={item.title} loading="lazy" decoding="async" />
+                  ) : (
+                    <span class="gallery-placeholder">📷</span>
+                  )}
+                  <span class="gallery-title">{item.title}</span>
+                  <span class="gallery-count">{item.count} 张</span>
+                </a>
+              ))}
+            </div>
+          ) : (
+            <p class="gallery-empty">
+              相册墙还空着～去 <a href="/upload/">投稿</a> 一份带照片的回忆吧。
+            </p>
+          )
+        }
+
+        {
+          page.lastPage > 1 && (
+            <nav class="pager" aria-label="相册分页">
+              {page.url.prev ? (
+                <a class="pager-btn" href={page.url.prev}>← 上一页</a>
+              ) : (
+                <span class="pager-btn pager-disabled">← 上一页</span>
+              )}
+              <span class="pager-info">
+                第 {page.currentPage} / {page.lastPage} 页
+              </span>
+              {page.url.next ? (
+                <a class="pager-btn" href={page.url.next}>下一页 →</a>
+              ) : (
+                <span class="pager-btn pager-disabled">下一页 →</span>
+              )}
+            </nav>
+          )
+        }
+      </div>
+      <Sidebar />
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  // 星图交互：悬浮/聚焦时才加载封面图；拖动摆放；拖动后不触发点击跳转
+  const field = document.getElementById("starfield");
+  if (field) {
+    field.querySelectorAll<HTMLElement>(".star").forEach((star) => {
+      const cardImg = star.querySelector<HTMLImageElement>(".star-card img");
+      const showCard = () => {
+        if (cardImg && !cardImg.src && cardImg.dataset.src) cardImg.src = cardImg.dataset.src;
+      };
+      star.addEventListener("pointerenter", showCard);
+      star.addEventListener("focus", showCard);
+
+      let sx = 0, sy = 0, ox = 0, oy = 0, moved = false, dragging = false;
+
+      star.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 && e.pointerType === "mouse") return;
+        dragging = true;
+        moved = false;
+        sx = e.clientX;
+        sy = e.clientY;
+        ox = star.offsetLeft;
+        oy = star.offsetTop;
+        star.setPointerCapture(e.pointerId);
+      });
+
+      star.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - sx;
+        const dy = e.clientY - sy;
+        if (!moved && Math.hypot(dx, dy) > 5) {
+          moved = true;
+          star.classList.add("dragging");
+        }
+        if (!moved) return;
+        const maxX = field.clientWidth - star.offsetWidth;
+        const maxY = field.clientHeight - star.offsetHeight;
+        star.style.left = Math.min(Math.max(ox + dx, 0), maxX) + "px";
+        star.style.top = Math.min(Math.max(oy + dy, 0), maxY) + "px";
+      });
+
+      const endDrag = (e: PointerEvent) => {
+        if (!dragging) return;
+        dragging = false;
+        star.classList.remove("dragging");
+        if (moved) {
+          // 拖动结束：吞掉这次点击，避免误跳转
+          star.addEventListener("click", (ev) => ev.preventDefault(), {
+            once: true,
+            capture: true,
+          });
+        }
+      };
+      star.addEventListener("pointerup", endDrag);
+      star.addEventListener("pointercancel", endDrag);
+    });
+  }
+</script>

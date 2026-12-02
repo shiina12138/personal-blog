@@ -1,15 +1,29 @@
 ---
 import "../styles/global.css";
-import { SITE_TITLE } from "../consts";
-import Sidebar from "../components/Sidebar.astro";
+import { getCollection } from "astro:content";
+import { SITE_TITLE, DEFAULT_AUTHOR } from "../consts";
 
 interface Props {
   title: string;
   description?: string;
-  sidebar?: boolean;
 }
-const { title, description, sidebar = true } = Astro.props;
+const { title, description } = Astro.props;
 const pageTitle = title === SITE_TITLE ? title : `${title} · ${SITE_TITLE}`;
+
+// 搜索索引：全站文章（标题 + 链接）
+const searchIndex = (await getCollection("blog"))
+  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
+  .map((p) => ({ title: p.data.title, url: `/blog/${p.id}/` }));
+
+const path = Astro.url.pathname;
+const navItems = [
+  { href: "/", label: "首页", icon: "🏠" },
+  { href: "/gallery/", label: "相册墙", icon: "🖼️" },
+  { href: "/tags/", label: "标签", icon: "🏷️" },
+  { href: "/about/", label: "关于", icon: "ℹ️" },
+];
+const isActive = (href: string) =>
+  href === "/" ? path === "/" : path.startsWith(href);
 ---
 
 <!doctype html>
@@ -20,42 +34,101 @@ const pageTitle = title === SITE_TITLE ? title : `${title} · ${SITE_TITLE}`;
     <meta name="description" content={description} />
     <link
       rel="icon"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✍️</text></svg>"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌸</text></svg>"
     />
     <title>{pageTitle}</title>
   </head>
   <body>
     <header class="site-header">
-      <div class="container header-inner">
-        <a class="site-name" href="/">{SITE_TITLE}</a>
+      <div class="header-inner">
+        <a class="logo" href="/"><span class="logo-icon">🌸</span>{SITE_TITLE}</a>
         <nav class="site-nav">
-          <a href="/">首页</a>
-          <a href="/tags/">标签</a>
-          <a href="/admin/" target="_blank" rel="noopener">管理</a>
+          {
+            navItems.map((item) => (
+              <a href={item.href} class:list={[{ active: isActive(item.href) }]}>
+                <span aria-hidden="true">{item.icon}</span>
+                {item.label}
+              </a>
+            ))
+          }
         </nav>
+        <div class="header-actions">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input
+              id="site-search"
+              type="search"
+              placeholder="搜索回忆…"
+              autocomplete="off"
+              aria-label="搜索文章"
+            />
+            <div class="search-dropdown" id="search-dropdown" hidden></div>
+          </div>
+          <a class="avatar-link" href="/admin/" title="进入后台写作">
+            <img src="/images/avatar.png" alt="站长头像" />
+          </a>
+        </div>
       </div>
     </header>
+
     <main>
-      <div class="container">
-        {
-          sidebar ? (
-            <div class="layout">
-              <div class="layout-main">
-                <slot />
-              </div>
-              <Sidebar />
-            </div>
-          ) : (
-            <slot />
-          )
-        }
-      </div>
+      <slot />
     </main>
+
+    <a class="fab" href="/admin/" title="写一篇新文章">✏️</a>
+
     <footer class="site-footer">
-      <div class="container">
-        <p>© {new Date().getFullYear()} {SITE_TITLE}</p>
-        <p>由 Astro 静态生成 · 托管于 Netlify</p>
+      <div class="footer-inner">
+        <p class="footer-brand" style="margin:0">
+          <span>🌸</span>
+          <span>{SITE_TITLE} ｜ 记录青春，珍藏回忆</span>
+        </p>
+        <p style="margin:0">
+          <span class="footer-love">♥</span> 致我们永不散场的青春 <span class="footer-love">♥</span>
+          <span style="opacity:.6"> · © {new Date().getFullYear()} {DEFAULT_AUTHOR}</span>
+        </p>
       </div>
     </footer>
+
+    <script is:inline define:vars={{ searchIndex }}>
+      (function () {
+        var input = document.getElementById("site-search");
+        var box = document.getElementById("search-dropdown");
+        if (!input || !box) return;
+
+        function render(keyword) {
+          var kw = keyword.trim().toLowerCase();
+          box.innerHTML = "";
+          if (!kw) {
+            box.hidden = true;
+            return;
+          }
+          var hits = searchIndex.filter(function (p) {
+            return p.title.toLowerCase().indexOf(kw) !== -1;
+          });
+          if (hits.length === 0) {
+            box.innerHTML = '<p class="search-empty">没有找到相关文章</p>';
+          } else {
+            hits.slice(0, 8).forEach(function (p) {
+              var a = document.createElement("a");
+              a.href = p.url;
+              a.textContent = p.title;
+              box.appendChild(a);
+            });
+          }
+          box.hidden = false;
+        }
+
+        input.addEventListener("input", function () {
+          render(input.value);
+        });
+        input.addEventListener("focus", function () {
+          if (input.value.trim()) render(input.value);
+        });
+        document.addEventListener("click", function (e) {
+          if (!e.target.closest(".search-box")) box.hidden = true;
+        });
+      })();
+    </script>
   </body>
 </html>

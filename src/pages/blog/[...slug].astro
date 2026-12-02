@@ -2,6 +2,7 @@
 import { getCollection, render } from "astro:content";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import Comment from "../../components/Comment.astro";
+import { DEFAULT_AUTHOR } from "../../consts";
 
 export async function getStaticPaths() {
   const posts = await getCollection("blog");
@@ -13,35 +14,38 @@ export async function getStaticPaths() {
 
 const { post } = Astro.props;
 const { Content } = await render(post);
+const author = post.data.author ?? DEFAULT_AUTHOR;
 ---
 
 <BaseLayout title={post.data.title} description={post.data.description}>
-  <article class="article">
+  <div class="article-narrow">
     <a class="back-link" href="/">← 返回首页</a>
-    <header class="article-header">
-      <h1>{post.data.title}</h1>
-      <div class="post-meta">
-        <time datetime={post.data.date.toISOString()}>
-          {
-            post.data.date.toLocaleDateString("zh-CN", {
+    <article>
+      <header class="article-header">
+        <h1>{post.data.title}</h1>
+        <div class="post-meta">
+          <span class="meta-author">
+            <img src="/images/avatar.png" alt="" />{author}
+          </span>
+          <time datetime={post.data.date.toISOString()}>
+            {post.data.date.toLocaleDateString("zh-CN", {
               year: "numeric",
               month: "long",
               day: "numeric",
-            })
-          }
-        </time>
-        <span class="meta-author">✍️ {post.data.author}</span>
-        {post.data.tags?.map((tag: string) => <span class="tag">#{tag}</span>)}
+            })}
+          </time>
+          {post.data.tags?.map((tag: string) => <span class="tag">#{tag}</span>)}
+        </div>
+      </header>
+      {
+        post.data.cover && (
+          <img class="article-cover" src={post.data.cover} alt={post.data.title} />
+        )
+      }
+      <div class="prose">
+        <Content />
       </div>
-    </header>
-    {
-      post.data.cover && (
-        <img class="article-cover" src={post.data.cover} alt={post.data.title} />
-      )
-    }
-    <div class="prose">
-      <Content />
-    </div>
-  </article>
-  <Comment />
+    </article>
+    <Comment />
+  </div>
 </BaseLayout>

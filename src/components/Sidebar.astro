@@ -1,55 +1,57 @@
 ---
-// 侧边栏：标签分类 + 最新文章
+// 侧边栏：网站公告 + 站长信息 + 热门标签（对应参考图右侧栏）
 import { getCollection } from "astro:content";
+import { ANNOUNCEMENTS, OWNER } from "../consts";
 
 const posts = (await getCollection("blog")).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
 );
 
-// 统计每个标签的文章数
+// 按文章数排热门标签
 const tagCounts = new Map<string, number>();
 for (const post of posts) {
   for (const tag of post.data.tags ?? []) {
     tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
   }
 }
-const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]);
-const recent = posts.slice(0, 5);
+const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
 ---
 
 <aside class="sidebar">
   <section class="side-box">
-    <h3>标签分类</h3>
-    <div class="side-tags">
+    <h3><span>📢</span>网站公告</h3>
+    <ul class="ann-list">
       {
-        tags.map(([tag, count]) => (
-          <a class="tag" href={`/tags/${tag}/`}>
-            #{tag}
-            <span class="tag-count">{count}</span>
-          </a>
-        ))
-      }
-      {tags.length === 0 && <p class="side-empty">暂无标签</p>}
-    </div>
-  </section>
-
-  <section class="side-box">
-    <h3>最新文章</h3>
-    <ul class="side-posts">
-      {
-        recent.map((post) => (
+        ANNOUNCEMENTS.map((item) => (
           <li>
-            <a href={`/blog/${post.id}/`}>{post.data.title}</a>
+            <span class="ann-dot">•</span>
+            <span class="ann-text">{item.text}</span>
+            <time>{item.date}</time>
           </li>
         ))
       }
     </ul>
   </section>
 
+  <section class="side-box owner-card">
+    <img class="owner-avatar" src="/images/avatar.png" alt={OWNER.name} />
+    <p class="owner-name">{OWNER.name}</p>
+    <p class="owner-role">{OWNER.role}</p>
+    <p class="owner-bio">{OWNER.bio}</p>
+  </section>
+
   <section class="side-box">
-    <h3>关于</h3>
-    <p class="side-about">
-      单人写作、众人围观的轻博客。文章经由后台发布，访客可自由浏览与评论。
-    </p>
+    <h3><span>🔥</span>热门标签</h3>
+    <div class="side-tags">
+      {
+        tags.map(([tag, count]) => (
+          <a class="tag" href={`/tags/${tag}/`}>
+            {tag}
+            <span class="tag-count">{count}</span>
+          </a>
+        ))
+      }
+      {tags.length === 0 && <p class="side-empty">暂无标签</p>}
+    </div>
   </section>
 </aside>

@@ -1,0 +1,44 @@
+---
+import { getCollection } from "astro:content";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import Sidebar from "../../components/Sidebar.astro";
+
+const posts = (await getCollection("blog")).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
+);
+const covers = posts.filter((p) => p.data.cover);
+---
+
+<BaseLayout title="相册墙" description="所有文章封面照片汇聚成墙">
+  <div class="page-body">
+    <div class="layout">
+      <div class="layout-main">
+        <section class="tag-page-header">
+          <h1>🖼️ 相册墙</h1>
+          <p>每一张照片背后，都是一段值得珍藏的回忆</p>
+        </section>
+        {
+          covers.length > 0 ? (
+            <div class="gallery-grid">
+              {covers.map((post) => (
+                <a
+                  class="gallery-item"
+                  href={`/blog/${post.id}/`}
+                  title={post.data.title}
+                >
+                  <img src={post.data.cover} alt={post.data.title} loading="lazy" />
+                  <span class="gallery-title">{post.data.title}</span>
+                </a>
+              ))}
+            </div>
+          ) : (
+            <p class="gallery-empty">
+              相册墙还空着～发一篇带封面图的文字，照片就会出现在这里。
+            </p>
+          )
+        }
+      </div>
+      <Sidebar />
+    </div>
+  </div>
+</BaseLayout>

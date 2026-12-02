@@ -15,8 +15,9 @@ const tags = [...tagCounts.entries()].sort(
 ---
 
 <BaseLayout title="全部标签" description="博客的全部标签分类">
+<div class="page-body">
   <section class="tag-page-header">
-    <h1>全部标签</h1>
+    <h1>🏷️ 全部标签</h1>
     <p>共 {tags.length} 个标签 · {posts.length} 篇文章</p>
   </section>
   <section class="tag-cloud">
@@ -32,4 +33,5 @@ const tags = [...tagCounts.entries()].sort(
       tags.length === 0 && <p class="side-empty">还没有任何标签，去后台发一篇带标签的文章吧。</p>
     }
   </section>
+</div>
 </BaseLayout>

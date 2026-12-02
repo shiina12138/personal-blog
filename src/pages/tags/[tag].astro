@@ -21,12 +21,14 @@ const { taggedPosts } = Astro.props;
 ---
 
 <BaseLayout title={`标签：${tag}`} description={`标签 ${tag} 下的所有文章`}>
-  <section class="tag-page-header">
-    <h1>#{tag}</h1>
-    <p>共 {taggedPosts.length} 篇文章</p>
-    <a class="back-link" href="/tags/">← 查看全部标签</a>
-  </section>
-  <section class="post-list">
-    {taggedPosts.map((post) => <PostCard post={post} />)}
-  </section>
+  <div class="page-body">
+    <section class="tag-page-header">
+      <h1>🏷️ #{tag}</h1>
+      <p>共 {taggedPosts.length} 篇文章</p>
+      <a class="back-link" href="/tags/">← 查看全部标签</a>
+    </section>
+    <div class="post-grid" style="padding-bottom:3rem">
+      {taggedPosts.map((post) => <PostCard post={post} />)}
+    </div>
+  </div>
 </BaseLayout>

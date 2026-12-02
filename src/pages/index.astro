@@ -2,21 +2,84 @@
 import { getCollection } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import PostCard from "../components/PostCard.astro";
-import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
+import Sidebar from "../components/Sidebar.astro";
+import {
+  SITE_TITLE,
+  SITE_DESCRIPTION,
+  HERO_TITLE,
+  HERO_SUBTITLE,
+  HERO_POEM_LINES,
+} from "../consts";
 
 const posts = (await getCollection("blog")).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
 );
+const galleryCovers = posts.filter((p) => p.data.cover).slice(0, 8);
 ---
 
 <BaseLayout title={SITE_TITLE} description={SITE_DESCRIPTION}>
+  <!-- Hero 大图横幅 -->
   <section class="hero">
-    <h1>{SITE_TITLE}</h1>
-    <hr class="hero-line" />
-    <p>{SITE_DESCRIPTION}</p>
+    <div class="hero-inner">
+      <div class="hero-text">
+        <h1 class="hero-title">{HERO_TITLE}</h1>
+        <p class="hero-sub">{HERO_SUBTITLE}</p>
+        <a class="hero-cta" href="/admin/">✏️ 写下新的回忆</a>
+      </div>
+      <p class="hero-poem">
+        {HERO_POEM_LINES.map((line) => <span>{line}</span>)}
+      </p>
+    </div>
   </section>
 
-  <section class="post-list">
-    {posts.map((post) => <PostCard post={post} />)}
-  </section>
+  <div class="page-body">
+    <div class="layout">
+      <div class="layout-main">
+        <!-- 最新文章 -->
+        <section class="section">
+          <div class="section-head">
+            <h2><span class="section-icon">✨</span>最新文章</h2>
+            <a class="more-link" href="/tags/">更多 ›</a>
+          </div>
+          <div class="post-grid">
+            {posts.map((post) => <PostCard post={post} />)}
+            {
+              posts.length === 0 && (
+                <p class="side-empty">还没有文章，点右下角 ✏️ 去后台写第一篇吧。</p>
+              )
+            }
+          </div>
+        </section>
+
+        <!-- 精选相册 -->
+        {
+          galleryCovers.length > 0 && (
+            <section class="section">
+              <div class="section-head">
+                <h2>
+                  <span class="section-icon">🖼️</span>精选相册
+                </h2>
+                <a class="more-link" href="/gallery/">
+                  查看更多 ›
+                </a>
+              </div>
+              <div class="gallery-grid">
+                {galleryCovers.map((post) => (
+                  <a
+                    class="gallery-item"
+                    href={`/blog/${post.id}/`}
+                    title={post.data.title}
+                  >
+                    <img src={post.data.cover} alt={post.data.title} loading="lazy" />
+                    <span class="gallery-title">{post.data.title}</span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          )
+        }
+      </div>
+      <Sidebar />
+    </div>
+  </div>
 </BaseLayout>

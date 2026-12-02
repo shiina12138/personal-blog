@@ -1,32 +1,17 @@
 /* ============================================
-   全站样式 · 暖纸文艺风
-   深色模式自动跟随系统
+   全站样式 · 暗夜文艺风（深色常驻主题）
    ============================================ */
 
 :root {
-  --bg: #faf8f5;
-  --bg-card: #ffffff;
-  --text: #2b2823;
-  --text-muted: #8c8578;
-  --accent: #9a4a1e;
-  --accent-soft: rgba(154, 74, 30, 0.08);
-  --border: #e8e2d9;
-  --shadow: 0 1px 2px rgba(43, 40, 35, 0.05), 0 4px 16px rgba(43, 40, 35, 0.06);
-  --shadow-hover: 0 2px 4px rgba(43, 40, 35, 0.06), 0 12px 32px rgba(43, 40, 35, 0.1);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #17161a;
-    --bg-card: #1f1e24;
-    --text: #e9e6e1;
-    --text-muted: #94908a;
-    --accent: #d98e5f;
-    --accent-soft: rgba(217, 142, 95, 0.12);
-    --border: #2e2c33;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 4px 16px rgba(0, 0, 0, 0.25);
-    --shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.25), 0 12px 32px rgba(0, 0, 0, 0.35);
-  }
+  --bg: #17161a;
+  --bg-card: #1f1e24;
+  --text: #e9e6e1;
+  --text-muted: #94908a;
+  --accent: #d98e5f;
+  --accent-soft: rgba(217, 142, 95, 0.12);
+  --border: #2e2c33;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 4px 16px rgba(0, 0, 0, 0.25);
+  --shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.25), 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
 * {

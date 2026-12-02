@@ -13,6 +13,7 @@ const posts = (await getCollection("blog")).sort(
     {
       posts.map((post) => (
         <li>
+          {post.data.cover && <img class="cover-thumb" src={post.data.cover} alt="" />}
           <a href={`/blog/${post.id}/`}>{post.data.title}</a>
           <time datetime={post.data.date.toISOString()}>
             {post.data.date.toLocaleDateString("zh-CN")}

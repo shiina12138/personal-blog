@@ -28,6 +28,7 @@ const { Content } = await render(post);
         ))}
       </p>
     )}
+    {post.data.cover && <img class="cover" src={post.data.cover} alt={post.data.title} />}
     <Content />
   </article>
   <Comment />

@@ -1,9 +1,13 @@
 ---
+import "../styles/global.css";
+import { SITE_TITLE } from "../consts";
+
 interface Props {
   title: string;
   description?: string;
 }
 const { title, description } = Astro.props;
+const pageTitle = title === SITE_TITLE ? title : `${title} · ${SITE_TITLE}`;
 ---
 
 <!doctype html>
@@ -12,47 +16,32 @@ const { title, description } = Astro.props;
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
-    <title>{title}</title>
-    <style is:global>
-      img.cover {
-        width: 100%;
-        border-radius: 8px;
-        margin: 1rem 0;
-      }
-      li .cover-thumb {
-        width: 96px;
-        height: 64px;
-        object-fit: cover;
-        border-radius: 4px;
-        vertical-align: middle;
-        margin-right: 0.5rem;
-      }
-    </style>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✍️</text></svg>"
+    />
+    <title>{pageTitle}</title>
   </head>
   <body>
-    <header>
-      <a href="/">我的博客</a>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="site-name" href="/">{SITE_TITLE}</a>
+        <nav class="site-nav">
+          <a href="/">首页</a>
+          <a href="/admin/" target="_blank" rel="noopener">管理</a>
+        </nav>
+      </div>
     </header>
     <main>
-      <slot />
+      <div class="container">
+        <slot />
+      </div>
     </main>
-    <footer>
-      <p>© {new Date().getFullYear()} 我的博客 · 由 Astro 与 Netlify 驱动</p>
+    <footer class="site-footer">
+      <div class="container">
+        <p>© {new Date().getFullYear()} {SITE_TITLE}</p>
+        <p>由 Astro 静态生成 · 托管于 Netlify</p>
+      </div>
     </footer>
   </body>
 </html>
-
-<style is:global>
-  body {
-    font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-    max-width: 720px;
-    margin: 0 auto;
-    padding: 1.5rem;
-    line-height: 1.7;
-    color: #1f2328;
-  }
-  a {
-    color: #0969da;
-    text-decoration: none;
-  }
-</style>

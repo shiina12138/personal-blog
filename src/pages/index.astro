@@ -1,25 +1,51 @@
 ---
 import { getCollection } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
 
 const posts = (await getCollection("blog")).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
 );
 ---
 
-<BaseLayout title="我的博客" description="个人博客首页">
-  <h1>最新文章</h1>
-  <ul>
+<BaseLayout title={SITE_TITLE} description={SITE_DESCRIPTION}>
+  <section class="hero">
+    <h1>{SITE_TITLE}</h1>
+    <hr class="hero-line" />
+    <p>{SITE_DESCRIPTION}</p>
+  </section>
+
+  <section class="post-list">
     {
       posts.map((post) => (
-        <li>
-          {post.data.cover && <img class="cover-thumb" src={post.data.cover} alt="" />}
-          <a href={`/blog/${post.id}/`}>{post.data.title}</a>
-          <time datetime={post.data.date.toISOString()}>
-            {post.data.date.toLocaleDateString("zh-CN")}
-          </time>
-        </li>
+        <article class="post-card">
+          <div class="post-card-body">
+            <h2>
+              <a href={`/blog/${post.id}/`}>{post.data.title}</a>
+            </h2>
+            <div class="post-meta">
+              <time datetime={post.data.date.toISOString()}>
+                {post.data.date.toLocaleDateString("zh-CN", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                })}
+              </time>
+              {post.data.tags?.map((tag: string) => (
+                <span class="tag">#{tag}</span>
+              ))}
+            </div>
+            {post.data.description && (
+              <p class="post-excerpt">{post.data.description}</p>
+            )}
+          </div>
+          {post.data.cover && (
+            <a class="post-card-cover" href={`/blog/${post.id}/`} tabindex="-1" aria-hidden="true">
+              <img src={post.data.cover} alt="" loading="lazy" />
+            </a>
+          )}
+        </article>
       ))
     }
-  </ul>
+  </section>
 </BaseLayout>

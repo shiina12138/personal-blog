@@ -7,6 +7,10 @@ const posts = (await getCollection("blog")).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
 );
 
+const recentUpdates = (await getCollection("updates"))
+  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
+  .slice(0, 3);
+
 // 按文章数排热门标签
 const tagCounts = new Map<string, number>();
 for (const post of posts) {
@@ -38,6 +42,20 @@ const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
     <p class="owner-name">{OWNER.name}</p>
     <p class="owner-role">{OWNER.role}</p>
     <p class="owner-bio">{OWNER.bio}</p>
+  </section>
+
+  <section class="side-box">
+    <h3><span>📜</span>最近更新 <a class="more-link" style="margin-left:auto;font-size:.78rem" href="/updates/">全部 ›</a></h3>
+    <ul class="side-posts">
+      {
+        recentUpdates.map((u) => (
+          <li>
+            <a href="/updates/">{u.data.title}</a>
+          </li>
+        ))
+      }
+      {recentUpdates.length === 0 && <li><a href="/updates/">暂无更新记录</a></li>}
+    </ul>
   </section>
 
   <section class="side-box">

@@ -952,6 +952,63 @@ img {
   color: #e879b9;
 }
 
+/* ---------- 更新日志时间轴 ---------- */
+
+.changelog-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 1.1rem;
+  border-left: 2px solid var(--border);
+}
+
+.changelog-item {
+  position: relative;
+  padding: 0 0 2rem 1.4rem;
+}
+
+.changelog-item::before {
+  content: "";
+  position: absolute;
+  left: -1.45rem;
+  top: 0.45rem;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.changelog-meta time {
+  display: inline-block;
+  padding: 0.1rem 0.7rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.8rem;
+}
+
+.changelog-card {
+  margin-top: 0.6rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.2rem 1.4rem;
+}
+
+.changelog-card h2 {
+  margin: 0 0 0.6rem;
+  font-family: var(--serif);
+  font-size: 1.25rem;
+}
+
+.changelog-body {
+  font-size: 0.95rem;
+}
+
+.changelog-body li {
+  margin: 0.5em 0;
+}
+
 /* ---------- 投稿页 ---------- */
 
 .upload-grid {

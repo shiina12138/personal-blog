@@ -1,0 +1,58 @@
+---
+import { getCollection, render } from "astro:content";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import Sidebar from "../../components/Sidebar.astro";
+
+const raw = (await getCollection("updates")).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
+);
+
+// 预渲染每条日志的 Markdown 正文
+const updates = await Promise.all(
+  raw.map(async (entry) => ({
+    title: entry.data.title,
+    date: entry.data.date,
+    Content: (await render(entry)).Content,
+  }))
+);
+---
+
+<BaseLayout title="更新日志" description={`${updates.length} 条网站更新记录，见证紫藤回忆录的成长`}>
+  <div class="page-body">
+    <div class="layout">
+      <div class="layout-main">
+        <section class="tag-page-header">
+          <h1>📜 更新日志</h1>
+          <p>网站自身的迭代记录，共 {updates.length} 条 · 与回忆文章分开归档</p>
+        </section>
+
+        {
+          updates.length > 0 ? (
+            <ol class="changelog-list">
+              {updates.map((entry) => {
+                const dateStr = entry.date.toISOString().slice(0, 10);
+                return (
+                  <li class="changelog-item">
+                    <div class="changelog-meta">
+                      <time datetime={entry.date.toISOString()}>{dateStr}</time>
+                    </div>
+                    <div class="changelog-card">
+                      <h2>{entry.title}</h2>
+                      <div class="prose changelog-body">
+                        <entry.Content />
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <p class="side-empty">还没有任何更新记录。</p>
+          )
+        }
+        <div style="padding-bottom:3rem"></div>
+      </div>
+      <Sidebar />
+    </div>
+  </div>
+</BaseLayout>

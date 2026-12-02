@@ -34,3 +34,20 @@ collections:
         name: "body"
         widget: "markdown"
         hint: "点编辑器工具栏的图片按钮即可在正文中插入/上传照片，照片会自动出现在相册墙"
+
+  - name: "updates"
+    label: "更新日志"
+    label_singular: "更新记录"
+    folder: "src/content/updates"
+    create: true
+    slug: "{{year}}-{{month}}-{{day}}-{{slug}}"
+    editor:
+      preview: false
+    summary: "{{title}} - {{year}}-{{month}}-{{day}}"
+    fields:
+      - { label: "标题", name: "title", widget: "string", hint: "例如：新增评论区功能" }
+      - { label: "日期", name: "date", widget: "datetime" }
+      - label: "更新内容"
+        name: "body"
+        widget: "markdown"
+        hint: "用列表一条条写本次更新了什么，前台会以时间轴展示"

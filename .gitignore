@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Node
+node_modules/
+dist/
+build/
+
+# Astro 自动生成
+.astro/
+
+# 日志
+*.log
+
+# 临时文件
+temp/
+
+# 系统
+.DS_Store
+Thumbs.db

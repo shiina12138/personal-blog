@@ -413,7 +413,140 @@ img {
   margin: 0.2rem 0;
 }
 
+/* ---------- 双栏布局（主内容 + 侧边栏） ---------- */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  gap: 2rem;
+  align-items: start;
+  padding-bottom: 3rem;
+}
+
+.sidebar {
+  position: sticky;
+  top: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.side-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.1rem 1.25rem;
+  box-shadow: var(--shadow);
+}
+
+.side-box h3 {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  color: var(--text);
+  border-bottom: 2px solid var(--accent-soft);
+  padding-bottom: 0.5rem;
+}
+
+.side-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.tag-count {
+  opacity: 0.65;
+  font-size: 0.72rem;
+  margin-left: 0.15rem;
+}
+
+.tag-lg {
+  font-size: 0.95rem;
+  padding: 0.3rem 0.9rem;
+}
+
+.side-posts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.side-posts li {
+  padding: 0.35rem 0;
+  border-bottom: 1px dashed var(--border);
+  font-size: 0.9rem;
+}
+
+.side-posts li:last-child {
+  border-bottom: none;
+}
+
+.side-posts a {
+  color: var(--text);
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.side-posts a:hover {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.side-about {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.side-empty {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  margin: 0;
+}
+
+/* ---------- 标签页 ---------- */
+
+.tag-page-header {
+  padding: 2.5rem 0 1.5rem;
+}
+
+.tag-page-header h1 {
+  margin: 0 0 0.4rem;
+  font-family: "Songti SC", "Noto Serif SC", "SimSun", Georgia, serif;
+  font-size: clamp(1.8rem, 5vw, 2.5rem);
+}
+
+.tag-page-header p {
+  margin: 0 0 0.75rem;
+  color: var(--text-muted);
+}
+
+.tag-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding-bottom: 3rem;
+}
+
+.meta-author {
+  color: var(--text-muted);
+}
+
 /* ---------- 移动端 ---------- */
+
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: static;
+    order: 2;
+  }
+}
 
 @media (max-width: 640px) {
   .hero {

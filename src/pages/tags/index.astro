@@ -1,0 +1,35 @@
+---
+import { getCollection } from "astro:content";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+const posts = await getCollection("blog");
+const tagCounts = new Map<string, number>();
+for (const post of posts) {
+  for (const tag of post.data.tags ?? []) {
+    tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+  }
+}
+const tags = [...tagCounts.entries()].sort(
+  (a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-CN")
+);
+---
+
+<BaseLayout title="全部标签" description="博客的全部标签分类">
+  <section class="tag-page-header">
+    <h1>全部标签</h1>
+    <p>共 {tags.length} 个标签 · {posts.length} 篇文章</p>
+  </section>
+  <section class="tag-cloud">
+    {
+      tags.map(([tag, count]) => (
+        <a class="tag tag-lg" href={`/tags/${tag}/`}>
+          #{tag}
+          <span class="tag-count">{count}</span>
+        </a>
+      ))
+    }
+    {
+      tags.length === 0 && <p class="side-empty">还没有任何标签，去后台发一篇带标签的文章吧。</p>
+    }
+  </section>
+</BaseLayout>

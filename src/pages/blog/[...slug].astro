@@ -22,18 +22,23 @@ const { Content } = await render(post);
       <h1>{post.data.title}</h1>
       <div class="post-meta">
         <time datetime={post.data.date.toISOString()}>
-          {post.data.date.toLocaleDateString("zh-CN", {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-          })}
+          {
+            post.data.date.toLocaleDateString("zh-CN", {
+              year: "numeric",
+              month: "long",
+              day: "numeric",
+            })
+          }
         </time>
-        {post.data.tags?.map((tag: string) => (
-          <span class="tag">#{tag}</span>
-        ))}
+        <span class="meta-author">✍️ {post.data.author}</span>
+        {post.data.tags?.map((tag: string) => <span class="tag">#{tag}</span>)}
       </div>
     </header>
-    {post.data.cover && <img class="article-cover" src={post.data.cover} alt={post.data.title} />}
+    {
+      post.data.cover && (
+        <img class="article-cover" src={post.data.cover} alt={post.data.title} />
+      )
+    }
     <div class="prose">
       <Content />
     </div>

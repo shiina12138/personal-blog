@@ -858,8 +858,65 @@ img {
   font-size: 0.8rem;
 }
 
-/* 收藏列表（个人中心） */
-.fav-row {
+/* 更新日志：站长写入口 */
+.upd-write-btn {
+  margin-top: 0.8rem;
+  padding: 0.45rem 1.2rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.upd-write-btn:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+.upd-form {
+  margin-bottom: 1.4rem;
+}
+
+.upd-form textarea {
+  width: 100%;
+  padding: 0.55rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 0.9rem;
+  outline: none;
+  resize: vertical;
+}
+
+.upd-form textarea:focus {
+  border-color: var(--accent);
+}
+
+.upd-save-btn {
+  width: auto !important;
+  display: inline-block !important;
+  padding: 0.5rem 1.6rem !important;
+  letter-spacing: 0.1em !important;
+}
+
+.upd-del {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.85rem;
+  opacity: 0.55;
+  transition: opacity 0.18s ease;
+}
+
+.upd-del:hover {
+  opacity: 1;
+}
+
+/* 收藏列表（个人中心） */.fav-row {
   display: flex;
   align-items: flex-start;
   gap: 0.85rem;

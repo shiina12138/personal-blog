@@ -94,6 +94,8 @@ db.exec("CREATE TABLE IF NOT EXISTS favorites (user_id INTEGER NOT NULL, post_id
 try {
   db.exec("ALTER TABLE posts ADD COLUMN quote_of INTEGER");
 } catch (_) { /* 列已存在 */ }
+// 站长更新日志（网页可直接写）
+db.exec("CREATE TABLE IF NOT EXISTS updates (id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, title TEXT NOT NULL, items TEXT NOT NULL, created_at TEXT DEFAULT (datetime('now')))");
 
 const CATEGORIES = ["回忆", "照片", "音乐", "祝福", "闲聊"];
 
@@ -381,9 +383,11 @@ app.post("/api/posts", requireAuth, (req, res) => {
     if (!q) return res.status(400).json({ error: "引用的帖子不存在或未公开" });
     quoteId = q.id;
   }
-  const info = db.prepare("INSERT INTO posts (user_id, title, body, cover, category, quote_of) VALUES (?, ?, ?, ?, ?, ?)")
-    .run(req.user.id, title.trim(), body.trim(), cover || null, cat, quoteId);
-  res.json({ ok: true, id: info.lastInsertRowid, status: "待审核" });
+  // 站长白名单：免审核直接发布
+  const adm = !!req.user.isAdmin;
+  const info = db.prepare("INSERT INTO posts (user_id, title, body, cover, category, quote_of, status, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN datetime('now') ELSE NULL END)")
+    .run(req.user.id, title.trim(), body.trim(), cover || null, cat, quoteId, adm ? "published" : "pending", adm ? 1 : 0);
+  res.json({ ok: true, id: info.lastInsertRowid, status: adm ? "published" : "待审核" });
 });
 
 // 点赞（切换）
@@ -424,6 +428,38 @@ app.get("/api/favorites", requireAuth, (req, res) => {
       author: r.author, saved_at: r.saved_at, excerpt: makeExcerpt(r.body, 60),
     })),
   });
+});
+
+// ---------- 更新日志 ----------
+app.get("/api/updates", (req, res) => {
+  const rows = db.prepare("SELECT id, date, title, items FROM updates ORDER BY date DESC, id DESC").all();
+  res.json({
+    updates: rows.map((r) => {
+      let items = [];
+      try { items = JSON.parse(r.items); } catch (_) {}
+      return { id: r.id, date: r.date, title: r.title, items };
+    }),
+  });
+});
+
+app.post("/api/updates", requireAdmin, (req, res) => {
+  const { date, title, items } = req.body || {};
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return res.status(400).json({ error: "日期格式不正确" });
+  if (!title || title.trim().length < 1 || title.length > 80)
+    return res.status(400).json({ error: "标题需 1-80 字" });
+  if (!Array.isArray(items) || items.length === 0 || items.length > 20)
+    return res.status(400).json({ error: "更新条目需 1-20 条" });
+  const list = items.map((s) => String(s).trim().slice(0, 200)).filter(Boolean);
+  if (list.length === 0) return res.status(400).json({ error: "更新条目不能全为空" });
+  const info = db.prepare("INSERT INTO updates (date, title, items) VALUES (?, ?, ?)")
+    .run(date, title.trim(), JSON.stringify(list));
+  res.json({ ok: true, id: info.lastInsertRowid });
+});
+
+app.delete("/api/updates/:id", requireAdmin, (req, res) => {
+  const info = db.prepare("DELETE FROM updates WHERE id = ?").run(req.params.id);
+  if (info.changes === 0) return res.status(404).json({ error: "记录不存在" });
+  res.json({ ok: true });
 });
 
 app.get("/api/mine", requireAuth, (req, res) => {

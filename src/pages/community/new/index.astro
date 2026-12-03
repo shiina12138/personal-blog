@@ -109,12 +109,14 @@ import Sidebar from "../../../components/Sidebar.astro";
         preview.hidden = false;
       });
 
+      var me = null;
       fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) {
         $("np-loading").hidden = true;
         if (!d.user) {
           $("np-guest").hidden = false;
           return;
         }
+        me = d.user;
         $("np-editor").hidden = false;
         $("np-user-chip").innerHTML = avatarHtml(d.user.avatar, d.user.nickname || d.user.username) +
           " <strong>" + escapeHtml(d.user.nickname || d.user.username) + "</strong>" +
@@ -164,7 +166,7 @@ import Sidebar from "../../../components/Sidebar.astro";
           }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
             .then(function (res) {
               if (!res.ok) { msgEl.classList.remove("ok"); msgEl.textContent = res.d.error || "发布失败"; return; }
-              msgEl.textContent = "🌸 发布成功！等待审核通过后公开";
+              msgEl.textContent = me && me.isAdmin ? "🌸 发布成功！已直接公开，去社区看看吧" : "🌸 发布成功！等待审核通过后公开";
               $("np-form").reset();
               $("np-preview").hidden = true;
               window.__npUrls = [];

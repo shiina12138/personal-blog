@@ -1,0 +1,129 @@
+---
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import Sidebar from "../../../components/Sidebar.astro";
+---
+
+<BaseLayout title="回忆详情" description="社区回忆的正文与评论">
+  <div class="page-body">
+    <div class="layout">
+      <div class="layout-main">
+        <a class="back-link" href="/community/">← 返回社区</a>
+        <section class="side-box" id="post-detail">
+          <p class="upload-hint">加载中……</p>
+        </section>
+
+        <section class="side-box">
+          <h3><span>💬</span>评论</h3>
+          <div id="comment-list" class="comment-list"></div>
+          <div id="comment-box" class="comment-box">
+            <textarea id="comment-body" rows="3" maxlength="1000" placeholder="写下你的评论……"></textarea>
+            <button class="upload-btn" id="comment-btn">发表评论</button>
+            <p class="form-msg" id="comment-msg"></p>
+          </div>
+        </section>
+      </div>
+      <Sidebar />
+    </div>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var postId = new URLSearchParams(location.search).get("id");
+      var user = null;
+
+      function escapeHtml(s) {
+        return String(s || "").replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      function renderBody(text) {
+        // 轻量渲染：段落 + 图片/音视频附件
+        var esc = escapeHtml(text);
+        var html = esc.split(/\n{2,}/).map(function (para) {
+          para = para.trim();
+          if (!para) return "";
+          var img = para.match(/^!\[[^\]]*\]\((\/media\/[^)]+)\)$/);
+          if (img) {
+            var u = img[1];
+            if (/\.(mp4|webm|mov)$/i.test(u)) return '<video controls preload="metadata" src="' + u + '"></video>';
+            if (/\.(mp3|m4a|wav)$/i.test(u)) return '<audio controls preload="none" src="' + u + '"></audio>';
+            return '<img src="' + u + '" loading="lazy" alt="附件" />';
+          }
+          return "<p>" + para.replace(/\n/g, "<br>") + "</p>";
+        }).join("");
+        return html;
+      }
+
+      if (!postId) { $("post-detail").innerHTML = '<p class="upload-hint">缺少帖子 ID</p>'; }
+
+      fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) {
+        user = d.user;
+        if (!user) {
+          $("comment-box").innerHTML = '<p class="upload-hint">💭 <a href="/community/">登录后</a>才能发表评论</p>';
+        }
+      });
+
+      fetch("/api/posts/" + postId)
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          if (!res.ok) {
+            $("post-detail").innerHTML = '<p class="upload-hint">' + escapeHtml(res.d.error || "加载失败") + '</p>';
+            return;
+          }
+          var p = res.d.post;
+          document.title = p.title + " · 回忆详情";
+          var mediaHtml = "";
+          (p.attachments || []).forEach(function (u) {
+            if (/\.(mp4|webm|mov)$/i.test(u)) mediaHtml += '<video controls preload="metadata" src="' + u + '"></video>';
+            else if (/\.(mp3|m4a|wav)$/i.test(u)) mediaHtml += '<audio controls preload="none" src="' + u + '"></audio>';
+            else mediaHtml += '<img src="' + u + '" loading="lazy" alt="附件" />';
+          });
+          $("post-detail").innerHTML =
+            '<h2 class="cp-title">' + escapeHtml(p.title) + '</h2>' +
+            '<p class="cp-meta">✍️ ' + escapeHtml(p.author) + " · " + String(p.published_at || p.created_at).slice(0, 10) + '</p>' +
+            mediaHtml +
+            '<div class="prose cp-body">' + renderBody(p.body) + '</div>';
+          loadComments();
+        }).catch(function () {
+          $("post-detail").innerHTML = '<p class="upload-hint">网络错误，请刷新重试</p>';
+        });
+
+      function loadComments() {
+        fetch("/api/posts/" + postId + "/comments")
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            var list = $("comment-list");
+            if (!d.comments || d.comments.length === 0) {
+              list.innerHTML = '<p class="upload-hint">还没有评论，来说第一句吧～</p>';
+              return;
+            }
+            list.innerHTML = d.comments.map(function (c) {
+              return '<div class="comment-item"><strong>' + escapeHtml(c.author) + '</strong>' +
+                '<span class="cp-meta">' + c.created_at.slice(0, 16).replace("T", " ") + '</span>' +
+                '<p>' + escapeHtml(c.body) + '</p></div>';
+            }).join("");
+          });
+      }
+
+      $("comment-btn") && $("comment-btn").addEventListener("click", function () {
+        var body = $("comment-body").value.trim();
+        if (!body) return;
+        $("comment-btn").disabled = true;
+        fetch("/api/posts/" + postId + "/comments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ body: body }),
+        }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            $("comment-btn").disabled = false;
+            if (!res.ok) { $("comment-msg").textContent = res.d.error || "评论失败"; return; }
+            $("comment-body").value = "";
+            $("comment-msg").textContent = "";
+            loadComments();
+          }).catch(function () { $("comment-btn").disabled = false; });
+      });
+    })();
+  </script>
+</BaseLayout>

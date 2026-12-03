@@ -1,0 +1,235 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import Sidebar from "../../components/Sidebar.astro";
+---
+
+<BaseLayout title="回忆社区" description="注册账号、发布回忆、互相评论——属于班级的社区空间">
+  <div class="page-body">
+    <div class="layout">
+      <div class="layout-main">
+        <section class="tag-page-header">
+          <h1>💬 回忆社区</h1>
+          <p>注册账号发布你的回忆（审核通过后公开），登录后可以评论和查看自己的帖子</p>
+        </section>
+
+        <!-- 用户面板：未登录=登录/注册表单；已登录=用户信息+发帖表单 -->
+        <section class="side-box community-user-card" id="user-card">
+          <div id="auth-panel">
+            <div class="auth-tabs">
+              <button class="auth-tab active" data-tab="login">🔑 登录</button>
+              <button class="auth-tab" data-tab="register">🌱 注册</button>
+            </div>
+            <form id="login-form" class="auth-form">
+              <p><label>用户名 <input name="username" required autocomplete="username" /></label></p>
+              <p><label>密码 <input name="password" type="password" required autocomplete="current-password" /></label></p>
+              <button class="upload-btn" type="submit">登录</button>
+              <p class="form-msg" id="login-msg"></p>
+            </form>
+            <form id="register-form" class="auth-form" hidden>
+              <p><label>用户名（2-20位，中文/字母/数字） <input name="username" required /></label></p>
+              <p><label>昵称（选填，评论区显示） <input name="nickname" /></label></p>
+              <p><label>密码（至少6位） <input name="password" type="password" required autocomplete="new-password" /></label></p>
+              <button class="upload-btn" type="submit">注册</button>
+              <p class="form-msg" id="register-msg"></p>
+              <p class="upload-hint">💡 第一个注册的账号自动成为站长</p>
+            </form>
+          </div>
+
+          <div id="member-panel" hidden>
+            <div class="member-bar">
+              <span class="member-hello">🌸 <strong id="member-name"></strong></span>
+              <span class="member-links">
+                <a href="/community/mine/">我的帖子</a>
+                <a href="/community/review/" id="review-link" hidden>审核管理</a>
+                <button class="link-btn" id="logout-btn">退出登录</button>
+              </span>
+            </div>
+            <form id="post-form">
+              <p><label for="p-title">回忆标题</label>
+                <input id="p-title" name="title" required maxlength="80" placeholder="给这段回忆起个名字" /></p>
+              <p><label for="p-body">回忆内容</label>
+                <textarea id="p-body" name="body" rows="6" required maxlength="20000" placeholder="写下你想分享的回忆……"></textarea></p>
+              <p><label for="p-files">附上照片/视频/音频（最多 6 个，单个 ≤25MB）</label>
+                <input id="p-files" name="files" type="file" multiple accept="image/*,video/*,audio/*" /></p>
+              <div class="upload-preview" id="post-preview" hidden></div>
+              <button class="upload-btn" type="submit">🌸 发布回忆（提交审核）</button>
+              <p class="form-msg" id="post-msg"></p>
+            </form>
+          </div>
+        </section>
+
+        <!-- 帖子列表 -->
+        <section class="side-box">
+          <h3><span>📚</span>最新回忆</h3>
+          <div id="post-list" class="community-list"><p class="upload-hint">加载中……</p></div>
+          <button class="load-more-btn" id="load-more" hidden>加载更多</button>
+        </section>
+      </div>
+      <Sidebar />
+    </div>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var user = null;
+
+      function msg(id, text, ok) {
+        var el = $(id);
+        el.textContent = text || "";
+        el.classList.toggle("ok", !!ok);
+      }
+
+      // ---- 登录状态 ----
+      fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) {
+        user = d.user;
+        renderUser();
+      });
+
+      function renderUser() {
+        var logged = !!user;
+        $("auth-panel").hidden = logged;
+        $("member-panel").hidden = !logged;
+        if (logged) {
+          $("member-name").textContent = user.nickname || user.username;
+          $("review-link").hidden = !user.isAdmin;
+          if (user.isAdmin) $("review-link").hidden = false;
+        }
+      }
+
+      // 登录/注册切换
+      document.querySelectorAll(".auth-tab").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll(".auth-tab").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          $("login-form").hidden = btn.dataset.tab !== "login";
+          $("register-form").hidden = btn.dataset.tab !== "register";
+        });
+      });
+
+      $("login-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var f = e.target;
+        fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: f.username.value.trim(), password: f.password.value }),
+        }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) { msg("login-msg", res.d.error || "登录失败", false); return; }
+            user = { username: res.d.nickname || f.username.value.trim(), nickname: res.d.nickname, isAdmin: res.d.isAdmin };
+            renderUser();
+            f.reset();
+          }).catch(function () { msg("login-msg", "网络错误，稍后再试", false); });
+      });
+
+      $("register-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var f = e.target;
+        fetch("/api/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: f.username.value.trim(), password: f.password.value, nickname: f.nickname.value.trim() }),
+        }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) { msg("register-msg", res.d.error || "注册失败", false); return; }
+            msg("register-msg", "注册成功！正在自动登录……", true);
+            return fetch("/api/login", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ username: f.username.value.trim(), password: f.password.value }),
+            }).then(function (r) { return r.json(); }).then(function (d) {
+              user = { username: d.nickname, nickname: d.nickname, isAdmin: d.isAdmin };
+              renderUser();
+              f.reset();
+            });
+          }).catch(function () { msg("register-msg", "网络错误，稍后再试", false); });
+      });
+
+      $("logout-btn").addEventListener("click", function () {
+        fetch("/api/logout", { method: "POST" }).then(function () {
+          user = null; renderUser();
+        });
+      });
+
+      // ---- 发帖（先传附件再发帖）----
+      $("post-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!user) return;
+        var files = $("p-files").files;
+        msg("post-msg", "提交中……", true);
+
+        var uploadAndPost = function (cover) {
+          var bodyText = $("p-body").value.trim();
+          var lines = "";
+          var urls = (window.__postUrls || []);
+          urls.forEach(function (u, i) { lines += "\n\n![附件" + (i + 1) + "](" + u + ")"; });
+          return fetch("/api/posts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: $("p-title").value.trim(), body: bodyText + lines, cover: cover }),
+          }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+            .then(function (res) {
+              if (!res.ok) { msg("post-msg", res.d.error || "发布失败", false); return; }
+              msg("post-msg", "🌸 发布成功！等待站长审核通过后公开", true);
+              $("post-form").reset();
+              $("post-preview").hidden = true;
+              window.__postUrls = [];
+              loadPosts(1, true);
+            });
+        };
+
+        if (files.length > 0) {
+          var fd = new FormData();
+          for (var i = 0; i < files.length; i++) fd.append("files", files[i]);
+          fetch("/api/upload", { method: "POST", body: fd })
+            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+            .then(function (res) {
+              if (!res.ok) { msg("post-msg", res.d.error || "上传失败", false); return; }
+              window.__postUrls = res.d.urls;
+              return uploadAndPost(res.d.urls[0]);
+            }).catch(function () { msg("post-msg", "上传出错，稍后再试", false); });
+        } else {
+          uploadAndPost(null);
+        }
+      });
+
+      // ---- 帖子列表 ----
+      var page = 1, loading = false;
+      function loadPosts(p, reset) {
+        if (loading) return;
+        loading = true;
+        if (reset) { page = 1; $("post-list").innerHTML = '<p class="upload-hint">加载中……</p>'; }
+        fetch("/api/posts?page=" + p + "&size=10")
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            var list = $("post-list");
+            if (reset) list.innerHTML = "";
+            if (d.posts.length === 0 && p === 1) {
+              list.innerHTML = '<p class="upload-hint">还没有公开的社区回忆，来发第一篇吧～</p>';
+            }
+            d.posts.forEach(function (post) {
+              var a = document.createElement("a");
+              a.className = "community-post";
+              a.href = "/community/post/?id=" + post.id;
+              a.innerHTML = '<strong>' + escapeHtml(post.title) + '</strong>' +
+                '<span class="cp-meta">' + escapeHtml(post.author) + " · " + post.published_at.slice(0, 10) +
+                " · 💬 " + post.comments + '</span>';
+              list.appendChild(a);
+            });
+            $("load-more").hidden = d.posts.length < d.size;
+            page = p + 1;
+            loading = false;
+          }).catch(function () { loading = false; });
+      }
+      $("load-more").addEventListener("click", function () { loadPosts(page, false); });
+
+      function escapeHtml(s) {
+        return String(s || "").replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      loadPosts(1, true);
+    })();
+  </script>
+</BaseLayout>

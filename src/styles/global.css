@@ -289,52 +289,332 @@ img {
   }
 }
 
-/* 我的账户页 */
+/* 个人中心（B 站式布局） */
 
-.acct-head {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 1rem;
+.acct-layout {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 1.2rem;
+  align-items: start;
+  max-width: 1080px;
+  margin: 0 auto;
 }
 
-.acct-head-main {
+@media (max-width: 800px) {
+  .acct-layout {
+    grid-template-columns: 1fr;
+  }
+  .acct-menu {
+    flex-direction: row !important;
+    flex-wrap: wrap;
+  }
+}
+
+/* 左侧菜单 */
+.acct-side {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1rem 0.8rem;
+  position: sticky;
+  top: 84px;
+}
+
+.acct-side-title {
+  margin: 0 0 0.7rem;
+  padding-left: 0.6rem;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.acct-menu {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.25rem;
 }
 
-.acct-head-main strong {
+.acct-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.92rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.acct-menu-item:hover {
+  background: var(--accent-soft);
+}
+
+.acct-menu-item.active {
+  background: linear-gradient(135deg, var(--accent-strong), #7c6cf0);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(139, 92, 246, 0.35);
+}
+
+.acct-logout {
+  color: #f87171;
+  margin-top: 0.4rem;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 10px 10px;
+  padding-top: 0.7rem;
+}
+
+.acct-logout:hover {
+  background: rgba(248, 113, 113, 0.12);
+}
+
+/* 顶部资料卡 */
+.acct-hero {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.4rem 1.5rem;
+  margin-bottom: 1.2rem;
+}
+
+.acct-avatar-wrap {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+  cursor: pointer;
+  border-radius: 50%;
+}
+
+.acct-avatar-wrap img,
+.ah-fallback {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--accent-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.acct-avatar-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  margin: auto;
+  width: fit-content;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(20, 16, 33, 0.85);
+  border: 1px solid var(--accent);
+  color: #fff;
+  font-size: 0.72rem;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  white-space: nowrap;
+}
+
+.acct-avatar-wrap:hover .acct-avatar-overlay {
+  opacity: 1;
+}
+
+.acct-hero-info {
+  min-width: 0;
+}
+
+.ah-row1 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.2rem;
+}
+
+.ah-row1 strong {
+  font-size: 1.3rem;
+  color: var(--text);
+}
+
+.ah-badge {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent-strong), #7c6cf0);
+  color: #fff;
+  font-size: 0.75rem;
+}
+
+.ah-username {
+  margin: 0 0 0.3rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.ah-bio {
+  margin: 0 0 0.5rem;
+  color: var(--text);
+  font-size: 0.92rem;
+  opacity: 0.85;
+}
+
+.acct-stats {
+  display: flex;
+  gap: 1.6rem;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.acct-stats strong {
+  color: var(--accent);
+  font-size: 1.05rem;
+  margin-right: 0.25rem;
+}
+
+/* 分板块 */
+.acct-sec {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.2rem 1.5rem 1.4rem;
+}
+
+.acct-sec + .acct-sec {
+  margin-top: 1.2rem;
+}
+
+.acct-sec-title {
+  margin: 0 0 1.1rem;
+  padding-left: 0.65rem;
+  border-left: 4px solid var(--accent);
   font-size: 1.05rem;
   color: var(--text);
 }
 
-.acct-head-main small {
+/* 表单行：左标签右控件 */
+.acct-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  margin: 0 0 1.05rem;
+}
+
+.acct-field > label {
+  width: 84px;
+  flex-shrink: 0;
+  text-align: right;
+  padding-top: 0.55rem;
   color: var(--text-muted);
+  font-size: 0.9rem;
 }
 
-.acct-avatar-btn {
+.acct-ctrl {
+  flex: 1;
+  min-width: 0;
+}
+
+.acct-ctrl input,
+.acct-ctrl textarea {
+  width: 100%;
+  max-width: 420px;
+  padding: 0.5rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 0.92rem;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.acct-ctrl input:focus,
+.acct-ctrl textarea:focus {
+  border-color: var(--accent);
+}
+
+.acct-ctrl textarea {
+  max-width: 560px;
+  resize: vertical;
+}
+
+.acct-ctrl small {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.acct-static {
   display: inline-block;
-  margin: 0.3rem 0 0.1rem;
-  padding: 0.25rem 0.8rem;
-  border-radius: 999px;
-  border: 1px solid var(--accent);
-  color: var(--accent);
-  font-size: 0.82rem;
-  cursor: pointer;
-  width: fit-content;
-  transition: background 0.2s ease, color 0.2s ease;
+  padding-top: 0.55rem;
+  color: var(--text);
+  font-size: 0.92rem;
+  opacity: 0.8;
 }
 
-.acct-avatar-btn:hover {
+.gender-pills {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.gender-pills button {
+  padding: 0.42rem 1.1rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.gender-pills button:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.gender-pills button.active {
   background: var(--accent);
+  border-color: var(--accent);
   color: #fff;
 }
 
-.acct-actions {
+.acct-save-row {
   display: flex;
   align-items: center;
   gap: 1rem;
+  padding-left: 84px;
+}
+
+@media (max-width: 560px) {
+  .acct-field {
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .acct-field > label {
+    width: auto;
+    text-align: left;
+    padding-top: 0;
+  }
+  .acct-save-row {
+    padding-left: 0;
+  }
+  .acct-hero {
+    flex-direction: column;
+    text-align: center;
+  }
+  .acct-stats {
+    justify-content: center;
+  }
 }
 
 /* ---------- Hero 横幅 ---------- */

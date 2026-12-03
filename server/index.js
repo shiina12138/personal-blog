@@ -81,6 +81,12 @@ try {
 try {
   db.exec("ALTER TABLE users ADD COLUMN avatar TEXT");
 } catch (_) { /* 列已存在 */ }
+// users 表补资料字段：签名 / 性别 / 生日
+try {
+  db.exec("ALTER TABLE users ADD COLUMN bio TEXT");
+  db.exec("ALTER TABLE users ADD COLUMN gender TEXT DEFAULT '保密'");
+  db.exec("ALTER TABLE users ADD COLUMN birthday TEXT");
+} catch (_) { /* 列已存在 */ }
 
 const CATEGORIES = ["回忆", "照片", "音乐", "祝福", "闲聊"];
 
@@ -89,7 +95,7 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 // ---------- 会话工具 ----------
 const sessions = {
   create: db.prepare("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+30 days'))"),
-  get: db.prepare("SELECT s.*, u.username, u.nickname, u.is_admin, u.avatar, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > datetime('now')"),
+  get: db.prepare("SELECT s.*, u.username, u.nickname, u.is_admin, u.avatar, u.email, u.bio, u.gender, u.birthday, u.created_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > datetime('now')"),
   del: db.prepare("DELETE FROM sessions WHERE token = ?"),
 };
 
@@ -97,7 +103,7 @@ function getUser(req) {
   const sid = (req.headers.cookie || "").match(/(?:^|;\s*)sid=([A-Za-z0-9]+)/);
   if (!sid) return null;
   const row = sessions.get.get(sid[1]);
-  return row ? { id: row.user_id, username: row.username, nickname: row.nickname, avatar: row.avatar || null, email: row.email || null, isAdmin: !!row.is_admin } : null;
+  return row ? { id: row.user_id, username: row.username, nickname: row.nickname, avatar: row.avatar || null, email: row.email || null, bio: row.bio || "", gender: row.gender || "保密", birthday: row.birthday || "", joined: row.created_at, isAdmin: !!row.is_admin } : null;
 }
 
 function requireAuth(req, res, next) {
@@ -211,9 +217,9 @@ app.get("/api/me", (req, res) => {
   res.json({ user: u || null });
 });
 
-// 修改个人资料（昵称 / 邮箱 / 头像）
+// 修改个人资料（昵称 / 邮箱 / 头像 / 签名 / 性别 / 生日）
 app.post("/api/profile", requireAuth, (req, res) => {
-  const { nickname, email, avatar } = req.body || {};
+  const { nickname, email, avatar, bio, gender, birthday } = req.body || {};
   const mail = (email || "").trim().slice(0, 100) || null;
   if (mail && !/^\S+@\S+\.\S+$/.test(mail))
     return res.status(400).json({ error: "邮箱格式不正确" });
@@ -221,15 +227,27 @@ app.post("/api/profile", requireAuth, (req, res) => {
   if (pic && !/^https?:\/\/.+/i.test(pic))
     return res.status(400).json({ error: "头像地址不正确" });
   const nick = (nickname || "").trim().slice(0, 20) || req.user.username;
+  const sign = (bio || "").trim().slice(0, 100);
+  const gd = ["男", "女", "保密"].includes(gender) ? gender : "保密";
+  let bd = (birthday || "").trim() || null;
+  if (bd && !/^\d{4}-\d{2}-\d{2}$/.test(bd))
+    return res.status(400).json({ error: "生日格式不正确" });
   try {
-    db.prepare("UPDATE users SET nickname = ?, email = ?, avatar = ? WHERE id = ?")
-      .run(nick, mail, pic, req.user.id);
+    db.prepare("UPDATE users SET nickname = ?, email = ?, avatar = ?, bio = ?, gender = ?, birthday = ? WHERE id = ?")
+      .run(nick, mail, pic, sign, gd, bd, req.user.id);
     res.json({ ok: true });
   } catch (e) {
     if (String(e.message).includes("users.email"))
       return res.status(400).json({ error: "该邮箱已被其他账号使用" });
     res.status(400).json({ error: "保存失败，请稍后再试" });
   }
+});
+
+// 个人中心统计：发帖数 / 评论数
+app.get("/api/profile/stats", requireAuth, (req, res) => {
+  const posts = db.prepare("SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND status = 'published'").get(req.user.id).n;
+  const comments = db.prepare("SELECT COUNT(*) AS n FROM comments WHERE user_id = ?").get(req.user.id).n;
+  res.json({ ok: true, posts, comments });
 });
 
 // 修改密码

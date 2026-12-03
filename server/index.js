@@ -69,6 +69,11 @@ CREATE TABLE IF NOT EXISTS submissions (
 try {
   db.exec("ALTER TABLE posts ADD COLUMN author_override TEXT");
 } catch (_) { /* 列已存在 */ }
+// users 表补 email 列（注册选填，仅站长可见）
+try {
+  db.exec("ALTER TABLE users ADD COLUMN email TEXT");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email IS NOT NULL");
+} catch (_) { /* 列已存在 */ }
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
@@ -148,20 +153,26 @@ const app = express();
 app.use(express.json({ limit: "256kb" }));
 
 app.post("/api/register", (req, res) => {
-  const { username, password, nickname } = req.body || {};
+  const { username, password, nickname, email } = req.body || {};
   if (!username || !/^[A-Za-z0-9_\u4e00-\u9fa5]{2,20}$/.test(username))
     return res.status(400).json({ error: "用户名需 2-20 位（中文/字母/数字/下划线）" });
   if (!password || password.length < 6 || password.length > 64)
     return res.status(400).json({ error: "密码需 6-64 位" });
+  const mail = (email || "").trim().slice(0, 100) || null;
+  if (mail && !/^\S+@\S+\.\S+$/.test(mail))
+    return res.status(400).json({ error: "邮箱格式不正确" });
   const nick = (nickname || username).slice(0, 20);
   const count = db.prepare("SELECT COUNT(*) AS n FROM users").get().n;
   const hash = bcrypt.hashSync(password, 10);
   try {
-    const info = db.prepare("INSERT INTO users (username, nickname, pass_hash, is_admin) VALUES (?, ?, ?, ?)")
-      .run(username, nick, hash, count === 0 ? 1 : 0);
+    const info = db.prepare("INSERT INTO users (username, nickname, pass_hash, is_admin, email) VALUES (?, ?, ?, ?, ?)")
+      .run(username, nick, hash, count === 0 ? 1 : 0, mail);
     res.json({ ok: true, isAdmin: count === 0 });
   } catch (e) {
-    res.status(400).json({ error: String(e.message).includes("UNIQUE") ? "用户名已被占用" : "注册失败" });
+    const msg = String(e.message);
+    if (msg.includes("users.email")) return res.status(400).json({ error: "该邮箱已被其他账号使用" });
+    if (msg.includes("UNIQUE")) return res.status(400).json({ error: "用户名已被占用" });
+    res.status(400).json({ error: "注册失败" });
   }
 });
 

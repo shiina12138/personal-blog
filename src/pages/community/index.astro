@@ -46,6 +46,11 @@ import Sidebar from "../../components/Sidebar.astro";
                 <small>评论区展示</small>
               </p>
               <p class="field">
+                <label for="rg-email">邮箱（选填）</label>
+                <input id="rg-email" name="email" type="email" placeholder="请输入邮箱" />
+                <small>仅站长可见，方便以后联系你或找回密码</small>
+              </p>
+              <p class="field">
                 <label for="rg-pass">密码</label>
                 <input id="rg-pass" name="password" type="password" required autocomplete="new-password" placeholder="请输入密码" />
                 <small>至少 6 位</small>
@@ -167,7 +172,7 @@ import Sidebar from "../../components/Sidebar.astro";
         fetch("/api/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: f.username.value.trim(), password: f.password.value, nickname: f.nickname.value.trim() }),
+          body: JSON.stringify({ username: f.username.value.trim(), password: f.password.value, nickname: f.nickname.value.trim(), email: f.email.value.trim() }),
         }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
           .then(function (res) {
             if (!res.ok) { msg("register-msg", res.d.error || "注册失败", false); return; }

@@ -41,6 +41,11 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
               <span class="ah-badge" id="ah-admin" hidden>🛡️ 站长</span>
             </p>
             <p class="ah-username" id="ah-username"></p>
+            <div class="lv-row">
+              <span class="lv-pill" id="ah-level">Lv0</span>
+              <div class="lv-bar"><i id="ah-lvbar"></i></div>
+              <span class="lv-num" id="ah-lvnum"></span>
+            </div>
             <p class="ah-bio" id="ah-bio"></p>
             <p class="acct-stats" id="ah-stats">统计加载中…</p>
           </div>
@@ -187,11 +192,21 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
         $("ac-email").value = user.email || "";
         $("ac-birthday").value = user.birthday || "";
         setGender(user.gender || "保密");
+        // 等级条
+        $("ah-level").textContent = "Lv" + user.level;
+        if (user.xpNext) {
+          var pct = Math.min(100, Math.round(((user.xp - user.xpCur) / (user.xpNext - user.xpCur)) * 100));
+          $("ah-lvbar").style.width = pct + "%";
+          $("ah-lvnum").textContent = user.xp + " / " + user.xpNext;
+        } else {
+          $("ah-lvbar").style.width = "100%";
+          $("ah-lvnum").textContent = user.xp + " · 已满级";
+        }
         // 统计
-        fetch("/api/profile/stats").then(function (r) { return r.json(); }).then(function (s) {
+        fetch("/api/profile/stats").then(function (r) { return r.json(); }).then(function (st) {
           var joined = new Date(String(user.joined || "").replace(" ", "T") + "Z").getTime();
           var days = isNaN(joined) ? 1 : Math.max(1, Math.ceil((Date.now() - joined) / 86400000));
-          $("ah-stats").innerHTML = "<span><strong>" + s.posts + "</strong> 发帖</span><span><strong>" + s.comments + "</strong> 评论</span><span><strong>" + days + "</strong> 天成员</span>";
+          $("ah-stats").innerHTML = "<span><strong>" + st.posts + "</strong> 发帖</span><span><strong>" + st.comments + "</strong> 评论</span><span><strong>" + days + "</strong> 天成员</span>";
         });
       });
 

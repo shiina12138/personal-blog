@@ -300,13 +300,9 @@ img {
   margin: 0 auto;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 640px) {
   .acct-layout {
     grid-template-columns: 1fr;
-  }
-  .acct-menu {
-    flex-direction: row !important;
-    flex-wrap: wrap;
   }
 }
 
@@ -505,7 +501,7 @@ img {
   display: flex;
   align-items: flex-start;
   gap: 1rem;
-  margin: 0 0 1.05rem;
+  margin: 0 0 1.3rem;
 }
 
 .acct-field > label {
@@ -593,9 +589,18 @@ img {
   align-items: center;
   gap: 1rem;
   padding-left: 84px;
+  padding-top: 0.6rem;
+  margin-top: 0.8rem;
 }
 
-@media (max-width: 560px) {
+.acct-save-row .btn-gradient {
+  width: auto;
+  min-width: 160px;
+  padding: 0.55rem 1.6rem;
+  letter-spacing: 0.1em;
+}
+
+@media (max-width: 440px) {
   .acct-field {
     flex-direction: column;
     gap: 0.3rem;
@@ -615,6 +620,95 @@ img {
   .acct-stats {
     justify-content: center;
   }
+  .lv-row {
+    justify-content: center;
+  }
+}
+
+/* 等级条（B 站式） */
+.lv-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0.2rem 0 0.55rem;
+}
+
+.lv-pill {
+  flex-shrink: 0;
+  padding: 0.16rem 0.6rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f6a5c0, #ec7fab);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.lv-bar {
+  width: 200px;
+  max-width: 46vw;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.lv-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f6a5c0, #ec7fab);
+  transition: width 0.4s ease;
+}
+
+.lv-num {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+/* 右上角 Lv 徽章 */
+.hu-lv {
+  flex-shrink: 0;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f6a5c0, #ec7fab);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .hu-lv {
+    display: none;
+  }
+}
+
+/* 侧栏动态资料卡 */
+.owner-avatar-dyn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.owner-avatar-dyn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.owner-avatar-fb {
+  color: #fff;
+  font-weight: 700;
+  font-size: 1.5rem;
+}
+
+.owner-home-link {
+  display: inline-block;
+  margin-top: 0.3rem;
+  color: var(--accent);
+  font-size: 0.85rem;
 }
 
 /* ---------- Hero 横幅 ---------- */

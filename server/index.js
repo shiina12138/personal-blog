@@ -163,6 +163,17 @@ async function saveFiles(files) {
   return urls;
 }
 
+// 等级系统（参考 B 站 Lv0-Lv6）：经验 = 发帖×80 + 评论×20
+const LEVELS = [0, 100, 200, 500, 1000, 2000, 4000];
+function levelInfo(userId) {
+  const posts = db.prepare("SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND status = 'published'").get(userId).n;
+  const comments = db.prepare("SELECT COUNT(*) AS n FROM comments WHERE user_id = ?").get(userId).n;
+  const xp = posts * 80 + comments * 20;
+  let level = 0;
+  for (let i = 0; i < LEVELS.length; i++) if (xp >= LEVELS[i]) level = i;
+  return { posts, comments, xp, level, xpCur: LEVELS[level], xpNext: LEVELS[level + 1] ?? null };
+}
+
 // ---------- 应用 ----------
 const app = express();
 app.use(express.json({ limit: "256kb" }));
@@ -214,6 +225,7 @@ app.post("/api/logout", (req, res) => {
 
 app.get("/api/me", (req, res) => {
   const u = getUser(req);
+  if (u) Object.assign(u, levelInfo(u.id));
   res.json({ user: u || null });
 });
 
@@ -224,7 +236,7 @@ app.post("/api/profile", requireAuth, (req, res) => {
   if (mail && !/^\S+@\S+\.\S+$/.test(mail))
     return res.status(400).json({ error: "邮箱格式不正确" });
   const pic = (avatar || "").trim() || null;
-  if (pic && !/^https?:\/\/.+/i.test(pic))
+  if (pic && !/^(https?:\/\/|\/).+/i.test(pic))
     return res.status(400).json({ error: "头像地址不正确" });
   const nick = (nickname || "").trim().slice(0, 20) || req.user.username;
   const sign = (bio || "").trim().slice(0, 100);
@@ -243,11 +255,9 @@ app.post("/api/profile", requireAuth, (req, res) => {
   }
 });
 
-// 个人中心统计：发帖数 / 评论数
+// 个人中心统计：发帖数 / 评论数 / 经验等级
 app.get("/api/profile/stats", requireAuth, (req, res) => {
-  const posts = db.prepare("SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND status = 'published'").get(req.user.id).n;
-  const comments = db.prepare("SELECT COUNT(*) AS n FROM comments WHERE user_id = ?").get(req.user.id).n;
-  res.json({ ok: true, posts, comments });
+  res.json(Object.assign({ ok: true }, levelInfo(req.user.id)));
 });
 
 // 修改密码

@@ -119,7 +119,8 @@ const isActive = (href: string) =>
             box.innerHTML =
               '<a class="hu-profile" href="/account/" title="我的账户">' +
               avatarHtml(user.avatar, user.nickname || user.username) +
-              '<span class="hu-name">' + name + "</span></a>";
+              '<span class="hu-name">' + name + "</span>" +
+              '<span class="hu-lv">Lv' + (user.level || 0) + "</span></a>";
           } else {
             box.innerHTML = '<a class="hu-login" href="/community/#join">登录</a>';
           }

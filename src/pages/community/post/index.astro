@@ -39,14 +39,14 @@ import Sidebar from "../../../components/Sidebar.astro";
       }
 
       function renderBody(text) {
-        // 轻量渲染：段落 + 图片/音视频附件
+        // 轻量渲染：段落 + 图片/音视频附件（支持本站 /media/ 与 COS 直链）
         var esc = escapeHtml(text);
         var html = esc.split(/\n{2,}/).map(function (para) {
           para = para.trim();
           if (!para) return "";
-          var img = para.match(/^!\[[^\]]*\]\((\/media\/[^)]+)\)$/);
-          if (img) {
-            var u = img[1];
+          var m = para.match(/^!\[[^\]]*\]\(([^)]+)\)$/) || para.match(/^\[[^\]]*\]\(([^)]+)\)$/);
+          if (m && (/^https?:\/\//i.test(m[1]) || m[1].charAt(0) === "/")) {
+            var u = m[1];
             if (/\.(mp4|webm|mov)$/i.test(u)) return '<video controls preload="metadata" src="' + u + '"></video>';
             if (/\.(mp3|m4a|wav)$/i.test(u)) return '<audio controls preload="none" src="' + u + '"></audio>';
             return '<img src="' + u + '" loading="lazy" alt="附件" />';

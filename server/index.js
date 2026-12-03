@@ -199,18 +199,33 @@ app.get("/api/me", (req, res) => {
   res.json({ user: u || null });
 });
 
+function makeExcerpt(body, n) {
+  const t = (body || "")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[[^\]]*\]\((?:https?:\/\/|\/media\/)[^)]*\)/gi, " ")
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return t.length > n ? t.slice(0, n) + "…" : t;
+}
+
 // ---------- 帖子 ----------
 app.get("/api/posts", (req, res) => {
   const page = Math.max(1, parseInt(req.query.page) || 1);
   const size = Math.min(20, parseInt(req.query.size) || 10);
   const total = db.prepare("SELECT COUNT(*) AS n FROM posts WHERE status='published'").get().n;
-  const rows = db.prepare(`
-    SELECT p.id, p.title, p.cover, p.created_at, p.published_at,
+  let rows = db.prepare(`
+    SELECT p.id, p.title, p.cover, p.created_at, p.published_at, p.body,
       COALESCE(p.author_override, u.nickname) AS author,
       (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments
     FROM posts p JOIN users u ON u.id = p.user_id
     WHERE p.status='published'
     ORDER BY p.published_at DESC LIMIT ? OFFSET ?`).all(size, (page - 1) * size);
+  rows = rows.map((r) => {
+    const excerpt = makeExcerpt(r.body, 80);
+    delete r.body;
+    return Object.assign(r, { excerpt: excerpt });
+  });
   res.json({ total, page, size, posts: rows });
 });
 

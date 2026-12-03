@@ -12,6 +12,17 @@ import Sidebar from "../../components/Sidebar.astro";
           <p>分享你的故事，让回忆被更多人看见</p>
         </section>
 
+
+        <!-- 最新回忆：封面卡片网格 -->
+        <section class="side-box">
+          <div class="sec-head">
+            <h3><span>🌸</span>最新回忆</h3>
+          </div>
+          <div class="community-grid" id="post-list"><p class="upload-hint">加载中……</p></div>
+          <div class="center-submit">
+            <button class="btn-pill" id="load-more" hidden>加载更多</button>
+          </div>
+        </section>
         <!-- 用户面板：未登录=登录/注册；已登录=发布回忆 -->
         <section class="side-box community-card" id="user-card">
           <div id="auth-panel" hidden>
@@ -28,7 +39,10 @@ import Sidebar from "../../components/Sidebar.astro";
               </p>
               <p class="field">
                 <label for="li-pass">密码</label>
-                <input id="li-pass" name="password" type="password" required autocomplete="current-password" placeholder="请输入密码" />
+                <div class="pass-wrap">
+                  <input id="li-pass" name="password" type="password" required autocomplete="current-password" placeholder="请输入密码" />
+                  <button type="button" class="pass-toggle" data-for="li-pass" title="显示/隐藏密码">👁</button>
+                </div>
                 <small>至少 6 位</small>
               </p>
               <button class="btn-gradient" type="submit"><span>→</span> 登 录</button>
@@ -52,7 +66,10 @@ import Sidebar from "../../components/Sidebar.astro";
               </p>
               <p class="field">
                 <label for="rg-pass">密码</label>
-                <input id="rg-pass" name="password" type="password" required autocomplete="new-password" placeholder="请输入密码" />
+                <div class="pass-wrap">
+                  <input id="rg-pass" name="password" type="password" required autocomplete="new-password" placeholder="请输入密码" />
+                  <button type="button" class="pass-toggle" data-for="rg-pass" title="显示/隐藏密码">👁</button>
+                </div>
                 <small>至少 6 位</small>
               </p>
               <button class="btn-gradient" type="submit">注 册</button>
@@ -92,17 +109,6 @@ import Sidebar from "../../components/Sidebar.astro";
             </form>
           </div>
         </section>
-
-        <!-- 最新回忆：封面卡片网格 -->
-        <section class="side-box">
-          <div class="sec-head">
-            <h3><span>🌸</span>最新回忆</h3>
-          </div>
-          <div class="community-grid" id="post-list"><p class="upload-hint">加载中……</p></div>
-          <div class="center-submit">
-            <button class="btn-pill" id="load-more" hidden>加载更多</button>
-          </div>
-        </section>
       </div>
       <Sidebar />
     </div>
@@ -139,6 +145,38 @@ import Sidebar from "../../components/Sidebar.astro";
           $("review-link").hidden = !user.isAdmin;
         }
       }
+
+      // ---- 密码明文切换 ----
+      document.querySelectorAll(".pass-toggle").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var input = $(btn.dataset.for);
+          var show = input.type === "password";
+          input.type = show ? "text" : "password";
+          btn.textContent = show ? "🙈" : "👁";
+        });
+      });
+
+      // ---- 附件选择预览 ----
+      $("p-files").addEventListener("change", function () {
+        var preview = $("post-preview");
+        var files = Array.from(this.files || []);
+        if (files.length === 0) { preview.hidden = true; preview.innerHTML = ""; return; }
+        var bad = files.filter(function (f) { return f.size > 25 * 1024 * 1024; });
+        if (bad.length) {
+          msg("post-msg", "单个附件不能超过 25MB：" + bad.map(function (f) { return f.name; }).join("、"), false);
+          this.value = "";
+          preview.hidden = true;
+          return;
+        }
+        preview.innerHTML = files.map(function (f) {
+          if (/^image\//.test(f.type)) {
+            return '<span class="pv-item"><img src="' + URL.createObjectURL(f) + '" alt="" /> ' + escapeHtml(f.name) + "</span>";
+          }
+          var icon = /^video\//.test(f.type) ? "🎬" : "🎵";
+          return '<span class="pv-item">' + icon + " " + escapeHtml(f.name) + "</span>";
+        }).join("");
+        preview.hidden = false;
+      });
 
       // 登录/注册切换
       document.querySelectorAll(".auth-seg-btn").forEach(function (btn) {
@@ -245,6 +283,7 @@ import Sidebar from "../../components/Sidebar.astro";
           : '<div class="cg-thumb cg-ph"><span>🌸</span></div>';
         return '<a class="cg-card" href="/community/post/?id=' + post.id + '">' + cover +
           '<div class="cg-body"><strong class="cg-title">' + escapeHtml(post.title) + '</strong>' +
+          (post.excerpt ? '<span class="cg-excerpt">' + escapeHtml(post.excerpt) + '</span>' : '') +
           '<span class="cg-meta"><em>👤 ' + escapeHtml(post.author) + " · " + String(post.published_at || "").slice(0, 10) + '</em>' +
           '<em>💬 ' + post.comments + '</em></span></div></a>';
       }

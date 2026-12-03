@@ -43,6 +43,16 @@ const author = post.data.author ?? DEFAULT_AUTHOR;
           <img class="article-cover" src={img(post.data.cover, 1200)} alt={post.data.title} />
         )
       }
+      {
+        post.data.audio && (
+          <div class="audio-player">
+            <span class="audio-icon">🎵</span>
+            <audio controls preload="none" src={post.data.audio}>
+              您的浏览器不支持音频播放。
+            </audio>
+          </div>
+        )
+      }
       <div class="prose">
         <Content />
       </div>
@@ -50,3 +60,37 @@ const author = post.data.author ?? DEFAULT_AUTHOR;
     <Comment />
   </div>
 </BaseLayout>
+
+<script>
+  // 照片墙类文章：超过 30 张图时先只显示 15 张，点「加载更多」逐页加载，避免一次加载全部图片
+  const prose = document.querySelector(".prose");
+  if (prose) {
+    const imgs = Array.from(prose.querySelectorAll("img"));
+    imgs.forEach((img) => (img.loading = "lazy"));
+    if (imgs.length > 30) {
+      const PAGE = 15;
+      let shown = PAGE;
+      // 隐藏以段落为单位的图片块（Markdown 每张图独占一个 <p>）
+      const blocks = imgs.map((img) => {
+        const p = img.closest("p");
+        return p && p.parentElement === prose ? p : img;
+      });
+      const update = () => blocks.forEach((b, i) => ((b as HTMLElement).hidden = i >= shown));
+      update();
+      const btn = document.createElement("button");
+      btn.className = "load-more-btn";
+      const label = () => {
+        const left = imgs.length - shown;
+        btn.textContent = left > 0 ? `📷 加载更多照片（还有 ${left} 张）` : "";
+      };
+      label();
+      prose.after(btn);
+      btn.addEventListener("click", () => {
+        shown += PAGE;
+        update();
+        label();
+        if (imgs.length - shown <= 0) btn.remove();
+      });
+    }
+  }
+</script>

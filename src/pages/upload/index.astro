@@ -18,8 +18,8 @@ import { SITE_TITLE } from "../../consts";
           <section class="side-box upload-card">
             <h3><span>💌</span>访客投稿（无需登录）</h3>
             <p class="upload-hint">
-              写下你想收藏的一段回忆，提交后会进入站长的审核信箱，通过后就会展示在网站上。
-              想传照片？联系站长成为成员，用下面的写作通道。
+              写下你想收藏的一段回忆，并可以附上最多 3 张照片，提交后会进入站长的审核信箱，通过后就会展示在网站上。
+              想传更多照片？联系站长成为成员，用下面的写作通道。
             </p>
             <form name="memory-submission" method="POST" data-netlify="true" netlify-honeypot="bot-field" id="upload-form">
               <input type="hidden" name="form-name" value="memory-submission" />
@@ -42,6 +42,18 @@ import { SITE_TITLE } from "../../consts";
                 <label for="f-body">回忆内容 *</label>
                 <textarea id="f-body" name="body" rows="8" required maxlength="5000" placeholder="写下你的故事……"></textarea>
               </p>
+              <p>
+                <label for="f-photo1">附上照片（最多 3 张，单张建议小于 5MB）</label>
+                <input id="f-photo1" name="photo1" type="file" accept="image/*" />
+              </p>
+              <p>
+                <label for="f-photo2">照片 2（选填）</label>
+                <input id="f-photo2" name="photo2" type="file" accept="image/*" />
+              </p>
+              <p>
+                <label for="f-photo3">照片 3（选填）</label>
+                <input id="f-photo3" name="photo3" type="file" accept="image/*" />
+              </p>
               <button class="upload-btn" type="submit">🌸 提交回忆</button>
               <p class="upload-success" id="upload-success" hidden>
                 🎉 投稿成功！站长审核后会尽快展示，感谢分享～
@@ -54,10 +66,10 @@ import { SITE_TITLE } from "../../consts";
 
           <!-- 通道二：成员写作 -->
           <section class="side-box upload-card">
-            <h3><span>✏️</span>成员写作（支持图片上传）</h3>
+            <h3><span>✏️</span>成员写作（支持图片/音频上传）</h3>
             <p class="upload-hint">
               受邀成员可以登录后台，用完整的编辑器写作：支持在正文中
-              <strong>插入和上传照片</strong>、设置封面、标签等。
+              <strong>插入和上传照片</strong>、上传<strong>背景音频</strong>、设置封面、标签等。
               写好后点击「保存」会进入 <strong>待审核（草稿）</strong> 状态，
               站长在后台审核通过后才会正式发布。
             </p>
@@ -80,20 +92,23 @@ import { SITE_TITLE } from "../../consts";
       if (!form) return;
       form.addEventListener("submit", function (e) {
         e.preventDefault();
-        var data = new FormData(form);
+        var files = form.querySelectorAll("input[type=file]");
+        var total = 0;
+        files.forEach(function (el) {
+          if (el.files[0]) total += el.files[0].size;
+        });
+        if (total > 7.5 * 1024 * 1024) {
+          alert("附件总共超过 8MB 上限，请压缩或减少照片后再提交。");
+          return;
+        }
         var btn = form.querySelector(".upload-btn");
         btn.disabled = true;
         btn.textContent = "提交中…";
-        fetch("/", {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams(/** @type {any} */ (data)).toString(),
-        })
+        // 带文件上传必须用 multipart FormData，且不要手动设置 Content-Type
+        fetch("/", { method: "POST", body: new FormData(form) })
           .then(function (res) {
             if (!res.ok) throw new Error("bad status");
-            form.querySelectorAll("input, textarea, button").forEach(function (el) {
-              if (el.tagName !== "BUTTON" || !el.classList.contains("upload-btn")) el.value = "";
-            });
+            form.reset();
             document.getElementById("upload-success").hidden = false;
             document.getElementById("upload-error").hidden = true;
           })

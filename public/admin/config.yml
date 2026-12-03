@@ -28,6 +28,7 @@ collections:
       - { label: "发布日期", name: "date", widget: "datetime" }
       - { label: "作者/署名", name: "author", widget: "string", default: "Shiina", required: false, hint: "留空则显示「匿名回忆人」" }
       - { label: "封面", name: "cover", widget: "image", required: false, hint: "会作为卡片大图与相册墙的第一张照片" }
+      - { label: "背景音乐/音频", name: "audio", widget: "file", required: false, hint: "上传一段音频（如录音、歌曲），文章页顶部会出现播放器；单个文件请小于 5MB" }
       - { label: "标签", name: "tags", widget: "list", required: false, hint: "例如：随笔、毕业、日常" }
       - { label: "摘要", name: "description", widget: "text", required: false, hint: "显示在卡片上的一段简介，1~2 句话" }
       - label: "正文"

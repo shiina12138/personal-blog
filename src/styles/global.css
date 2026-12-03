@@ -1415,3 +1415,57 @@ a.pager-btn:hover {
     font-size: 1.25rem;
   }
 }
+
+/* ===== 文章页音频播放器 ===== */
+.audio-player {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.2rem 0;
+  padding: 0.8rem 1rem;
+  background: var(--surface, rgba(139, 92, 246, 0.08));
+  border: 1px solid var(--border, rgba(167, 139, 250, 0.25));
+  border-radius: 12px;
+}
+
+.audio-icon {
+  font-size: 1.4rem;
+  animation: audio-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes audio-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+}
+
+.audio-player audio {
+  flex: 1;
+  height: 40px;
+  border-radius: 8px;
+}
+
+/* ===== 文章照片分页加载按钮 ===== */
+.load-more-btn {
+  display: block;
+  margin: 1.5rem auto 0.5rem;
+  padding: 0.7rem 1.8rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--accent, #a78bfa);
+  background: var(--surface, rgba(139, 92, 246, 0.08));
+  border: 1px solid var(--border, rgba(167, 139, 250, 0.35));
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.load-more-btn:hover {
+  background: var(--accent, #8b5cf6);
+  color: #fff;
+  transform: translateY(-2px);
+}
+
+.prose img[hidden],
+.prose p[hidden] {
+  display: none;
+}

@@ -7,26 +7,44 @@ import Sidebar from "../../components/Sidebar.astro";
   <div class="page-body">
     <div class="layout">
       <div class="layout-main">
-        <section class="tag-page-header">
-          <h1>💬 回忆社区</h1>
-          <p>分享你的故事，让回忆被更多人看见</p>
+        <!-- 社区顶栏：标题+统计，右侧=发布按钮/登录按钮 -->
+        <section class="community-hero">
+          <div class="ch-left">
+            <h1>💬 回忆社区</h1>
+            <p class="ch-stats" id="ch-stats">正在加载社区数据……</p>
+          </div>
+          <div class="ch-actions">
+            <a class="ch-user" href="/community/mine/" id="ch-user" hidden>
+              <span class="avatar-slot" id="ch-avatar"></span>
+              <span id="ch-name"></span>
+            </a>
+            <a class="btn-gradient ch-publish" href="/community/new/" id="ch-publish" hidden>✏️ 发布回忆</a>
+            <a class="btn-pill ch-login" href="#join" id="ch-login" hidden>登录 / 注册</a>
+          </div>
         </section>
 
+        <!-- 分类标签 -->
+        <nav class="cat-tabs" id="cat-tabs" aria-label="帖子分类">
+          <button class="cat-tab active" data-cat="">全部</button>
+          <button class="cat-tab" data-cat="回忆">🌙 回忆</button>
+          <button class="cat-tab" data-cat="照片">📷 照片</button>
+          <button class="cat-tab" data-cat="音乐">🎵 音乐</button>
+          <button class="cat-tab" data-cat="祝福">💝 祝福</button>
+          <button class="cat-tab" data-cat="闲聊">💬 闲聊</button>
+        </nav>
 
-        <!-- 最新回忆：封面卡片网格 -->
+        <!-- 帖子信息流（主体） -->
         <section class="side-box">
-          <div class="sec-head">
-            <h3><span>🌸</span>最新回忆</h3>
-          </div>
-          <div class="community-grid" id="post-list"><p class="upload-hint">加载中……</p></div>
+          <div class="feed-list" id="feed-list"><p class="upload-hint">加载中……</p></div>
           <div class="center-submit">
             <button class="btn-pill" id="load-more" hidden>加载更多</button>
           </div>
         </section>
-        <!-- 用户面板：未登录=登录/注册；已登录=发布回忆 -->
-        <section class="side-box community-card" id="user-card">
-          <div id="auth-panel" hidden>
-            <h3 class="card-title"><span>🌸</span>加入社区</h3>
+
+        <!-- 登录/注册（仅访客可见；登录后隐藏） -->
+        <section class="side-box community-card" id="join">
+          <div id="auth-panel">
+            <h3 class="card-title"><span>🌸</span>加入社区，分享你的回忆</h3>
             <div class="auth-seg">
               <button class="auth-seg-btn active" data-tab="login"><span>→</span> 登 录</button>
               <button class="auth-seg-btn" data-tab="register"><span>🌱</span> 注 册</button>
@@ -49,6 +67,14 @@ import Sidebar from "../../components/Sidebar.astro";
               <p class="form-msg" id="login-msg"></p>
             </form>
             <form id="register-form" class="auth-form" hidden>
+              <div class="avatar-pick">
+                <span class="avatar-slot" id="rg-avatar-preview"></span>
+                <div class="avatar-pick-main">
+                  <label for="rg-avatar">设置头像（选填）</label>
+                  <input id="rg-avatar" name="avatar" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
+                  <small>jpg / png / webp / gif，≤5MB；不传则用默认首字头像</small>
+                </div>
+              </div>
               <p class="field">
                 <label for="rg-user">用户名</label>
                 <input id="rg-user" name="username" required autocomplete="username" placeholder="请输入用户名" />
@@ -76,37 +102,14 @@ import Sidebar from "../../components/Sidebar.astro";
               <p class="form-msg" id="register-msg"></p>
             </form>
           </div>
-
-          <div id="member-panel" hidden>
-            <div class="member-bar">
-              <span class="member-hello">🌸 <strong id="member-name"></strong></span>
-              <span class="member-links">
-                <a href="/community/mine/">我的帖子</a>
-                <a href="/community/review/" id="review-link" hidden>审核管理</a>
-                <button class="link-btn" id="logout-btn">退出登录</button>
-              </span>
-            </div>
-            <h3 class="card-title"><span>🌸</span>发布回忆</h3>
-            <form id="post-form">
-              <p class="field">
-                <label for="p-title">回忆标题</label>
-                <input id="p-title" name="title" required maxlength="80" placeholder="给这段回忆起个名字" />
-              </p>
-              <p class="field">
-                <label for="p-body">回忆内容</label>
-                <textarea id="p-body" name="body" rows="6" required maxlength="20000" placeholder="写下你想分享的回忆……"></textarea>
-              </p>
-              <p class="field">
-                <label for="p-files">附件上传</label>
-                <small class="field-hint-top">照片 / 视频 / 音频（最多 6 个，单个 ≤25MB）</small>
-                <input id="p-files" name="files" type="file" multiple accept="image/*,video/*,audio/*" />
-              </p>
-              <div class="upload-preview" id="post-preview" hidden></div>
-              <div class="center-submit">
-                <button class="btn-gradient btn-wide" type="submit">✈ 发布回忆</button>
-              </div>
-              <p class="form-msg" id="post-msg"></p>
-            </form>
+          <div id="member-greeting" hidden>
+            <p class="upload-hint">🌸 <strong id="mg-name"></strong>，欢迎回来！点右上角「发布回忆」分享新内容，或继续浏览上面的帖子。</p>
+            <p class="member-links" style="margin-top:0.4rem">
+              <a href="/community/mine/">🏠 我的帖子</a>
+              <a href="/community/review/" id="mg-review" hidden>🛡️ 审核管理</a>
+              <a href="/admin/" id="mg-admin" hidden>🔐 写作后台</a>
+              <button class="link-btn" id="logout-btn">退出登录</button>
+            </p>
           </div>
         </section>
       </div>
@@ -118,6 +121,7 @@ import Sidebar from "../../components/Sidebar.astro";
     (function () {
       var $ = function (id) { return document.getElementById(id); };
       var user = null;
+      var curCat = "";
 
       function msg(id, text, ok) {
         var el = $(id);
@@ -129,6 +133,17 @@ import Sidebar from "../../components/Sidebar.astro";
           return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
         });
       }
+      // 头像：有图显示图，无图用昵称首字 + 稳定随机色
+      function avatarHtml(url, name, big) {
+        var cls = big ? "avatar avatar-big" : "avatar";
+        if (url) return '<img class="' + cls + '" src="' + escapeHtml(url) + '" loading="lazy" alt="" />';
+        var nm = name || "?";
+        var ch = escapeHtml(nm.trim().charAt(0).toUpperCase() || "?");
+        var h = 0;
+        for (var i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) >>> 0;
+        var hue = h % 360;
+        return '<span class="' + cls + ' avatar-fallback" style="background:hsl(' + hue + ',55%,42%)">' + ch + "</span>";
+      }
 
       // ---- 登录状态 ----
       fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) {
@@ -139,10 +154,16 @@ import Sidebar from "../../components/Sidebar.astro";
       function renderUser() {
         var logged = !!user;
         $("auth-panel").hidden = logged;
-        $("member-panel").hidden = !logged;
+        $("member-greeting").hidden = !logged;
+        $("ch-publish").hidden = !logged;
+        $("ch-user").hidden = !logged;
+        $("ch-login").hidden = logged;
         if (logged) {
-          $("member-name").textContent = user.nickname || user.username;
-          $("review-link").hidden = !user.isAdmin;
+          $("mg-name").textContent = user.nickname || user.username;
+          $("ch-name").textContent = user.nickname || user.username;
+          $("ch-avatar").innerHTML = avatarHtml(user.avatar, user.nickname || user.username, false);
+          $("mg-review").hidden = !user.isAdmin;
+          $("mg-admin").hidden = !user.isAdmin;
         }
       }
 
@@ -156,26 +177,23 @@ import Sidebar from "../../components/Sidebar.astro";
         });
       });
 
-      // ---- 附件选择预览 ----
-      $("p-files").addEventListener("change", function () {
-        var preview = $("post-preview");
-        var files = Array.from(this.files || []);
-        if (files.length === 0) { preview.hidden = true; preview.innerHTML = ""; return; }
-        var bad = files.filter(function (f) { return f.size > 25 * 1024 * 1024; });
-        if (bad.length) {
-          msg("post-msg", "单个附件不能超过 25MB：" + bad.map(function (f) { return f.name; }).join("、"), false);
-          this.value = "";
-          preview.hidden = true;
-          return;
-        }
-        preview.innerHTML = files.map(function (f) {
-          if (/^image\//.test(f.type)) {
-            return '<span class="pv-item"><img src="' + URL.createObjectURL(f) + '" alt="" /> ' + escapeHtml(f.name) + "</span>";
-          }
-          var icon = /^video\//.test(f.type) ? "🎬" : "🎵";
-          return '<span class="pv-item">' + icon + " " + escapeHtml(f.name) + "</span>";
-        }).join("");
-        preview.hidden = false;
+      // ---- 注册头像预览与上传 ----
+      var avatarUrl = null;
+      $("rg-avatar").addEventListener("change", function () {
+        var f = this.files[0];
+        if (!f) return;
+        if (f.size > 5 * 1024 * 1024) { msg("register-msg", "头像不能超过 5MB", false); this.value = ""; return; }
+        $("rg-avatar-preview").innerHTML = '<img class="avatar avatar-big" src="' + URL.createObjectURL(f) + '" alt="" />';
+        var fd = new FormData();
+        fd.append("avatar", f);
+        msg("register-msg", "头像上传中……", true);
+        fetch("/api/upload/avatar", { method: "POST", body: fd })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) { msg("register-msg", res.d.error || "头像上传失败", false); return; }
+            avatarUrl = res.d.url;
+            msg("register-msg", "头像已就绪 ✓", true);
+          }).catch(function () { msg("register-msg", "头像上传出错", false); });
       });
 
       // 登录/注册切换
@@ -198,9 +216,9 @@ import Sidebar from "../../components/Sidebar.astro";
         }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
           .then(function (res) {
             if (!res.ok) { msg("login-msg", res.d.error || "登录失败", false); return; }
-            user = { username: res.d.nickname || f.username.value.trim(), nickname: res.d.nickname, isAdmin: res.d.isAdmin };
-            renderUser();
-            f.reset();
+            return fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) {
+              user = d.user; renderUser(); f.reset();
+            });
           }).catch(function () { msg("login-msg", "网络错误，稍后再试", false); });
       });
 
@@ -210,7 +228,7 @@ import Sidebar from "../../components/Sidebar.astro";
         fetch("/api/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: f.username.value.trim(), password: f.password.value, nickname: f.nickname.value.trim(), email: f.email.value.trim() }),
+          body: JSON.stringify({ username: f.username.value.trim(), password: f.password.value, nickname: f.nickname.value.trim(), email: f.email.value.trim(), avatar: avatarUrl }),
         }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
           .then(function (res) {
             if (!res.ok) { msg("register-msg", res.d.error || "注册失败", false); return; }
@@ -219,10 +237,11 @@ import Sidebar from "../../components/Sidebar.astro";
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ username: f.username.value.trim(), password: f.password.value }),
-            }).then(function (r) { return r.json(); }).then(function (d) {
-              user = { username: d.nickname, nickname: d.nickname, isAdmin: d.isAdmin };
-              renderUser();
-              f.reset();
+            }).then(function (r) { return r.json(); }).then(function () {
+              return fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) {
+                user = d.user; renderUser(); f.reset(); avatarUrl = null;
+                $("rg-avatar-preview").innerHTML = "";
+              });
             });
           }).catch(function () { msg("register-msg", "网络错误，稍后再试", false); });
       });
@@ -233,74 +252,53 @@ import Sidebar from "../../components/Sidebar.astro";
         });
       });
 
-      // ---- 发帖（先传附件再发帖）----
-      $("post-form").addEventListener("submit", function (e) {
+      $("ch-login").addEventListener("click", function (e) {
         e.preventDefault();
-        if (!user) return;
-        var files = $("p-files").files;
-        msg("post-msg", "提交中……", true);
-
-        var uploadAndPost = function (cover) {
-          var bodyText = $("p-body").value.trim();
-          var urls = (window.__postUrls || []);
-          var lines = "";
-          urls.forEach(function (u, i) { lines += "\n\n![附件" + (i + 1) + "](" + u + ")"; });
-          return fetch("/api/posts", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ title: $("p-title").value.trim(), body: bodyText + lines, cover: cover }),
-          }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-            .then(function (res) {
-              if (!res.ok) { msg("post-msg", res.d.error || "发布失败", false); return; }
-              msg("post-msg", "🌸 发布成功！等待审核通过后公开", true);
-              $("post-form").reset();
-              $("post-preview").hidden = true;
-              window.__postUrls = [];
-              loadPosts(1, true);
-            });
-        };
-
-        if (files.length > 0) {
-          var fd = new FormData();
-          for (var i = 0; i < files.length; i++) fd.append("files", files[i]);
-          fetch("/api/upload", { method: "POST", body: fd })
-            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-            .then(function (res) {
-              if (!res.ok) { msg("post-msg", res.d.error || "上传失败", false); return; }
-              window.__postUrls = res.d.urls;
-              return uploadAndPost(res.d.urls[0]);
-            }).catch(function () { msg("post-msg", "上传出错，稍后再试", false); });
-        } else {
-          uploadAndPost(null);
-        }
+        document.getElementById("join").scrollIntoView({ behavior: "smooth" });
       });
 
-      // ---- 帖子列表（封面卡片网格）----
+      // ---- 分类筛选 ----
+      document.querySelectorAll(".cat-tab").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll(".cat-tab").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          curCat = btn.dataset.cat;
+          loadPosts(1, true);
+        });
+      });
+
+      // ---- 帖子信息流（行式布局） ----
       var page = 1, loading = false;
-      function card(post) {
-        var cover = post.cover
-          ? '<img class="cg-thumb" src="' + escapeHtml(post.cover) + '" loading="lazy" alt="" />'
-          : '<div class="cg-thumb cg-ph"><span>🌸</span></div>';
-        return '<a class="cg-card" href="/community/post/?id=' + post.id + '">' + cover +
-          '<div class="cg-body"><strong class="cg-title">' + escapeHtml(post.title) + '</strong>' +
-          (post.excerpt ? '<span class="cg-excerpt">' + escapeHtml(post.excerpt) + '</span>' : '') +
-          '<span class="cg-meta"><em>👤 ' + escapeHtml(post.author) + " · " + String(post.published_at || "").slice(0, 10) + '</em>' +
-          '<em>💬 ' + post.comments + '</em></span></div></a>';
+      function row(post) {
+        var av = avatarHtml(post.author_avatar, post.author, false);
+        var thumb = post.cover
+          ? '<img class="feed-thumb" src="' + escapeHtml(post.cover) + '" loading="lazy" alt="" />'
+          : "";
+        return '<a class="feed-row" href="/community/post/?id=' + post.id + '">' +
+          av +
+          '<div class="feed-main">' +
+          '<strong class="feed-title">' + escapeHtml(post.title) + '<span class="cat-chip">' + escapeHtml(post.category || "闲聊") + "</span></strong>" +
+          (post.excerpt ? '<span class="feed-excerpt">' + escapeHtml(post.excerpt) + "</span>" : "") +
+          '<span class="feed-meta">✍️ ' + escapeHtml(post.author) + " · " + String(post.published_at || "").slice(0, 10) + " · 💬 " + post.comments + "</span>" +
+          "</div>" + thumb + "</a>";
       }
       function loadPosts(p, reset) {
         if (loading) return;
         loading = true;
-        if (reset) { page = 1; $("post-list").innerHTML = '<p class="upload-hint">加载中……</p>'; }
-        fetch("/api/posts?page=" + p + "&size=9")
+        if (reset) { page = 1; $("feed-list").innerHTML = '<p class="upload-hint">加载中……</p>'; }
+        fetch("/api/posts?page=" + p + "&size=10" + (curCat ? "&category=" + encodeURIComponent(curCat) : ""))
           .then(function (r) { return r.json(); })
           .then(function (d) {
-            var list = $("post-list");
+            var list = $("feed-list");
             if (reset) list.innerHTML = "";
             if (d.posts.length === 0 && p === 1) {
-              list.innerHTML = '<p class="upload-hint">还没有公开的社区回忆，来发第一篇吧～</p>';
+              list.innerHTML = '<p class="upload-hint">' + (curCat ? "这个分类还没有帖子，来发第一篇吧～" : "还没有公开的社区回忆，来发第一篇吧～") + "</p>";
             }
-            list.insertAdjacentHTML("beforeend", d.posts.map(card).join(""));
+            list.insertAdjacentHTML("beforeend", d.posts.map(row).join(""));
             $("load-more").hidden = d.posts.length < d.size;
+            if (p === 1 && !curCat) {
+              $("ch-stats").textContent = "📖 " + d.total + " 篇回忆 · 来自班级的共同记忆";
+            }
             page = p + 1;
             loading = false;
           }).catch(function () { loading = false; });

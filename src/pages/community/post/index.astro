@@ -37,6 +37,13 @@ import Sidebar from "../../../components/Sidebar.astro";
           return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
         });
       }
+      function avatarHtml(url, name) {
+        if (url) return '<img class="avatar" src="' + escapeHtml(url) + '" loading="lazy" alt="" />';
+        var nm = name || "?";
+        var h = 0;
+        for (var i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) >>> 0;
+        return '<span class="avatar avatar-fallback" style="background:hsl(' + (h % 360) + ',55%,42%)">' + escapeHtml(nm.charAt(0).toUpperCase()) + "</span>";
+      }
 
       function renderBody(text) {
         // 轻量渲染：段落 + 图片/音视频附件（支持本站 /media/ 与 COS 直链）
@@ -81,8 +88,9 @@ import Sidebar from "../../../components/Sidebar.astro";
             else mediaHtml += '<img src="' + u + '" loading="lazy" alt="附件" />';
           });
           $("post-detail").innerHTML =
-            '<h2 class="cp-title">' + escapeHtml(p.title) + '</h2>' +
-            '<p class="cp-meta">✍️ ' + escapeHtml(p.author) + " · " + String(p.published_at || p.created_at).slice(0, 10) + '</p>' +
+            '<div class="detail-head">' + avatarHtml(p.author_avatar, p.author) +
+            '<div><h2 class="cp-title">' + escapeHtml(p.title) + (p.category ? '<span class="cat-chip">' + escapeHtml(p.category) + "</span>" : "") + '</h2>' +
+            '<p class="cp-meta">✍️ ' + escapeHtml(p.author) + " · " + String(p.published_at || p.created_at).slice(0, 10) + '</p></div></div>' +
             mediaHtml +
             '<div class="prose cp-body">' + renderBody(p.body) + '</div>';
           loadComments();
@@ -100,8 +108,9 @@ import Sidebar from "../../../components/Sidebar.astro";
               return;
             }
             list.innerHTML = d.comments.map(function (c) {
-              return '<div class="comment-item"><strong>' + escapeHtml(c.author) + '</strong>' +
-                '<span class="cp-meta">' + c.created_at.slice(0, 16).replace("T", " ") + '</span>' +
+              return '<div class="comment-item"><div class="comment-head">' + avatarHtml(c.author_avatar, c.author) +
+                "<div><strong>" + escapeHtml(c.author) + '</strong>' +
+                '<span class="cp-meta">' + c.created_at.slice(0, 16).replace("T", " ") + '</span></div></div>' +
                 '<p>' + escapeHtml(c.body) + '</p></div>';
             }).join("");
           });

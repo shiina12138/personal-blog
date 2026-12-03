@@ -10,16 +10,16 @@ import { SITE_TITLE } from "../../consts";
       <div class="layout-main">
         <section class="tag-page-header">
           <h1>📮 投稿回忆</h1>
-          <p>两条通道任选：访客直接留言投稿，或成为成员登录后台写作</p>
+          <p>访客直接留言投稿；社区成员登录后会自动切换为成员发布通道</p>
         </section>
 
         <div class="upload-grid">
-          <!-- 通道一：访客免登录投稿 -->
-          <section class="side-box upload-card">
+          <!-- 通道一：访客免登录投稿（仅访客可见） -->
+          <section class="side-box upload-card" id="guest-card">
             <h3><span>💌</span>访客投稿（无需登录）</h3>
             <p class="upload-hint">
               写下你想收藏的一段回忆，可附上最多 4 个附件（照片/短视频/音频，单个 ≤25MB），
-              提交后会进入站长的审核信箱，通过后就会发布到社区。想长期发帖？去 <a href="/community/">社区注册账号</a>。
+              提交后会进入站长的审核信箱，通过后就会发布到社区。想长期发帖、传更多内容？去 <a href="/community/">社区注册账号</a>。
             </p>
             <form id="upload-form">
               <p class="hp-field">
@@ -55,21 +55,40 @@ import { SITE_TITLE } from "../../consts";
             </form>
           </section>
 
-          <!-- 通道二：成员写作 -->
-          <section class="side-box upload-card">
-            <h3><span>✏️</span>成员写作（支持图片/音频上传）</h3>
-            <p class="upload-hint">
-              受邀成员可以登录后台，用完整的编辑器写作：支持在正文中
-              <strong>插入和上传照片</strong>、上传<strong>背景音频</strong>、设置封面、标签等。
-              写好后点击「保存」会进入 <strong>待审核（草稿）</strong> 状态，
-              站长在后台审核通过后才会正式发布。需要用 GitHub 账号登录。
-            </p>
-            <ul class="upload-steps">
-              <li>① 联系站长把你的 GitHub 账号加为仓库协作者</li>
-              <li>② 点下方按钮进入后台并授权登录</li>
-              <li>③ 写好回忆点「保存」，等待审核</li>
-            </ul>
-            <a class="upload-btn upload-btn-ghost" href="/admin/">🔐 进入写作后台</a>
+          <!-- 通道二：已登录成员直接发布（登录后显示） -->
+          <section class="side-box upload-card" id="member-card" hidden>
+            <h3><span>✏️</span>以成员身份发布</h3>
+            <p class="upload-hint" id="member-hello"></p>
+            <form id="member-form">
+              <p class="field">
+                <label>选择分类</label>
+                <div class="cat-tabs cat-tabs-form" id="up-cats">
+                  <button type="button" class="cat-tab" data-cat="回忆">🌙 回忆</button>
+                  <button type="button" class="cat-tab" data-cat="照片">📷 照片</button>
+                  <button type="button" class="cat-tab" data-cat="音乐">🎵 音乐</button>
+                  <button type="button" class="cat-tab" data-cat="祝福">💝 祝福</button>
+                  <button type="button" class="cat-tab active" data-cat="闲聊">💬 闲聊</button>
+                </div>
+              </p>
+              <p>
+                <label for="m-title">回忆标题 *</label>
+                <input id="m-title" maxlength="80" required placeholder="给这段回忆起个名字" />
+              </p>
+              <p>
+                <label for="m-body">回忆内容 *</label>
+                <textarea id="m-body" rows="8" required maxlength="20000" placeholder="写下你的故事……"></textarea>
+              </p>
+              <p>
+                <label for="m-files">附件（照片/视频/音频，最多 6 个，单个 ≤25MB）</label>
+                <input id="m-files" type="file" accept="image/*,video/*,audio/*" multiple />
+              </p>
+              <div class="upload-preview" id="m-preview" hidden></div>
+              <button class="upload-btn" type="submit">✈ 发布（提交审核）</button>
+              <p class="upload-success" id="member-success" hidden>
+                🎉 发布成功！等待审核通过后就会出现在社区～
+              </p>
+              <p class="upload-error" id="member-error" hidden></p>
+            </form>
           </section>
         </div>
       </div>
@@ -79,7 +98,76 @@ import { SITE_TITLE } from "../../consts";
 
   <script is:inline>
     (function () {
-      var form = document.getElementById("upload-form");
+      var $ = function (id) { return document.getElementById(id); };
+      var upCat = "闲聊";
+      document.querySelectorAll("#up-cats .cat-tab").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll("#up-cats .cat-tab").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          upCat = btn.dataset.cat;
+        });
+      });
+
+      // 登录状态切换：游客=投稿表单；成员=直接发布
+      fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) {
+        if (d.user) {
+          $("guest-card").hidden = true;
+          $("member-card").hidden = false;
+          $("member-hello").innerHTML = "🌸 你好，<strong>" + (d.user.nickname || d.user.username).replace(/</g, "&lt;") + "</strong>！发布后会进入社区帖子流（审核制）；想传照片/视频/音频，用下面的附件字段即可。";
+        }
+      });
+
+      // 成员发布
+      var mform = $("member-form");
+      mform.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var msgEl = $("member-error");
+        msgEl.hidden = true;
+        var files = $("m-files").files;
+        var btn = mform.querySelector(".upload-btn");
+        btn.disabled = true;
+        btn.textContent = "提交中…";
+        var doPost = function (cover) {
+          var body = $("m-body").value.trim();
+          var urls = window.__mUrls || [];
+          var lines = "";
+          urls.forEach(function (u, i) { lines += "\n\n![附件" + (i + 1) + "](" + u + ")"; });
+          return fetch("/api/posts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: $("m-title").value.trim(), body: body + lines, cover: cover, category: upCat }),
+          }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+            .then(function (res) {
+              if (!res.ok) throw new Error(res.d.error || "发布失败");
+              mform.reset();
+              $("m-preview").hidden = true;
+              window.__mUrls = [];
+              $("member-success").hidden = false;
+            });
+        };
+        var run = function () {
+          if (files.length > 0) {
+            var fd = new FormData();
+            for (var i = 0; i < files.length; i++) fd.append("files", files[i]);
+            fetch("/api/upload", { method: "POST", body: fd })
+              .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+              .then(function (res) {
+                if (!res.ok) throw new Error(res.d.error || "附件上传失败");
+                window.__mUrls = res.d.urls;
+                return doPost(res.d.urls[0]);
+              })
+              .catch(function (err) { msgEl.textContent = (err.message || "提交失败") + "，请稍后再试。"; msgEl.hidden = false; })
+              .finally(function () { btn.disabled = false; btn.textContent = "✈ 发布（提交审核）"; });
+          } else {
+            doPost(null).catch(function (err) { msgEl.textContent = (err.message || "提交失败") + "，请稍后再试。"; msgEl.hidden = false; })
+              .finally(function () { btn.disabled = false; btn.textContent = "✈ 发布（提交审核）"; });
+          }
+        };
+        run();
+      });
+
+      // 访客投稿表单
+      var form = $("upload-form");
       if (!form) return;
       form.addEventListener("submit", function (e) {
         e.preventDefault();
@@ -112,14 +200,14 @@ import { SITE_TITLE } from "../../consts";
           .then(function (res) {
             if (!res.ok) throw new Error(res.d.error || "提交失败");
             form.reset();
-            document.getElementById("upload-success").hidden = false;
-            document.getElementById("upload-error").hidden = true;
+            $("upload-success").hidden = false;
+            $("upload-error").hidden = true;
           })
           .catch(function (err) {
-            var el = document.getElementById("upload-error");
+            var el = $("upload-error");
             el.textContent = (err && err.message ? err.message : "提交失败") + "，请稍后再试或直接联系站长。";
             el.hidden = false;
-            document.getElementById("upload-success").hidden = true;
+            $("upload-success").hidden = true;
           })
           .finally(function () {
             btn.disabled = false;

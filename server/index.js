@@ -69,18 +69,27 @@ CREATE TABLE IF NOT EXISTS submissions (
 try {
   db.exec("ALTER TABLE posts ADD COLUMN author_override TEXT");
 } catch (_) { /* 列已存在 */ }
-// users 表补 email 列（注册选填，仅站长可见）
+// posts 表补 category 列（社区分类）
+try {
+  db.exec("ALTER TABLE posts ADD COLUMN category TEXT DEFAULT '闲聊'");
+} catch (_) { /* 列已存在 */ }
+// users 表补 email / avatar 列
 try {
   db.exec("ALTER TABLE users ADD COLUMN email TEXT");
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email IS NOT NULL");
 } catch (_) { /* 列已存在 */ }
+try {
+  db.exec("ALTER TABLE users ADD COLUMN avatar TEXT");
+} catch (_) { /* 列已存在 */ }
+
+const CATEGORIES = ["回忆", "照片", "音乐", "祝福", "闲聊"];
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 // ---------- 会话工具 ----------
 const sessions = {
   create: db.prepare("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+30 days'))"),
-  get: db.prepare("SELECT s.*, u.username, u.nickname, u.is_admin FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > datetime('now')"),
+  get: db.prepare("SELECT s.*, u.username, u.nickname, u.is_admin, u.avatar FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > datetime('now')"),
   del: db.prepare("DELETE FROM sessions WHERE token = ?"),
 };
 
@@ -88,7 +97,7 @@ function getUser(req) {
   const sid = (req.headers.cookie || "").match(/(?:^|;\s*)sid=([A-Za-z0-9]+)/);
   if (!sid) return null;
   const row = sessions.get.get(sid[1]);
-  return row ? { id: row.user_id, username: row.username, nickname: row.nickname, isAdmin: !!row.is_admin } : null;
+  return row ? { id: row.user_id, username: row.username, nickname: row.nickname, avatar: row.avatar || null, isAdmin: !!row.is_admin } : null;
 }
 
 function requireAuth(req, res, next) {
@@ -153,7 +162,7 @@ const app = express();
 app.use(express.json({ limit: "256kb" }));
 
 app.post("/api/register", (req, res) => {
-  const { username, password, nickname, email } = req.body || {};
+  const { username, password, nickname, email, avatar } = req.body || {};
   if (!username || !/^[A-Za-z0-9_\u4e00-\u9fa5]{2,20}$/.test(username))
     return res.status(400).json({ error: "用户名需 2-20 位（中文/字母/数字/下划线）" });
   if (!password || password.length < 6 || password.length > 64)
@@ -161,12 +170,15 @@ app.post("/api/register", (req, res) => {
   const mail = (email || "").trim().slice(0, 100) || null;
   if (mail && !/^\S+@\S+\.\S+$/.test(mail))
     return res.status(400).json({ error: "邮箱格式不正确" });
+  const pic = (avatar || "").trim() || null;
+  if (pic && !/^https?:\/\/.+/i.test(pic))
+    return res.status(400).json({ error: "头像地址不正确" });
   const nick = (nickname || username).slice(0, 20);
   const count = db.prepare("SELECT COUNT(*) AS n FROM users").get().n;
   const hash = bcrypt.hashSync(password, 10);
   try {
-    const info = db.prepare("INSERT INTO users (username, nickname, pass_hash, is_admin, email) VALUES (?, ?, ?, ?, ?)")
-      .run(username, nick, hash, count === 0 ? 1 : 0, mail);
+    const info = db.prepare("INSERT INTO users (username, nickname, pass_hash, is_admin, email, avatar) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(username, nick, hash, count === 0 ? 1 : 0, mail, pic);
     res.json({ ok: true, isAdmin: count === 0 });
   } catch (e) {
     const msg = String(e.message);
@@ -213,40 +225,50 @@ function makeExcerpt(body, n) {
 app.get("/api/posts", (req, res) => {
   const page = Math.max(1, parseInt(req.query.page) || 1);
   const size = Math.min(20, parseInt(req.query.size) || 10);
-  const total = db.prepare("SELECT COUNT(*) AS n FROM posts WHERE status='published'").get().n;
+  const cat = CATEGORIES.includes(req.query.category) ? req.query.category : null;
+  const where = cat ? "WHERE p.status='published' AND p.category=?" : "WHERE p.status='published'";
+  const total = (cat
+    ? db.prepare("SELECT COUNT(*) AS n FROM posts WHERE status='published' AND category=?").get(cat)
+    : db.prepare("SELECT COUNT(*) AS n FROM posts WHERE status='published'").get()
+  ).n;
   let rows = db.prepare(`
-    SELECT p.id, p.title, p.cover, p.created_at, p.published_at, p.body,
+    SELECT p.id, p.title, p.cover, p.category, p.created_at, p.published_at, p.body,
       COALESCE(p.author_override, u.nickname) AS author,
+      COALESCE(p.author_override, '') = '' AND u.avatar IS NOT NULL AS has_author_avatar,
+      u.avatar AS author_avatar,
       (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments
     FROM posts p JOIN users u ON u.id = p.user_id
-    WHERE p.status='published'
-    ORDER BY p.published_at DESC LIMIT ? OFFSET ?`).all(size, (page - 1) * size);
+    ${where}
+    ORDER BY p.published_at DESC LIMIT ? OFFSET ?`).all(...(cat ? [cat] : []), size, (page - 1) * size);
   rows = rows.map((r) => {
     const excerpt = makeExcerpt(r.body, 80);
     delete r.body;
-    return Object.assign(r, { excerpt: excerpt });
+    return Object.assign(r, { excerpt: excerpt, author_avatar: r.has_author_avatar ? r.author_avatar : null });
   });
-  res.json({ total, page, size, posts: rows });
+  rows.forEach((r) => delete r.has_author_avatar);
+  res.json({ total, page, size, categories: CATEGORIES, posts: rows });
 });
 
 app.get("/api/posts/:id", (req, res) => {
   const u = getUser(req);
   const p = db.prepare(`
-    SELECT p.*, COALESCE(p.author_override, u.nickname) AS author FROM posts p JOIN users u ON u.id = p.user_id WHERE p.id = ?`).get(req.params.id);
+    SELECT p.*, COALESCE(p.author_override, u.nickname) AS author, u.avatar AS author_avatar FROM posts p JOIN users u ON u.id = p.user_id WHERE p.id = ?`).get(req.params.id);
   if (!p) return res.status(404).json({ error: "帖子不存在" });
   if (p.status !== "published" && (!u || (u.id !== p.user_id && !u.isAdmin)))
     return res.status(403).json({ error: "帖子未通过审核" });
+  p.author_avatar = p.author_override ? null : p.author_avatar;
   res.json({ post: p });
 });
 
 app.post("/api/posts", requireAuth, (req, res) => {
-  const { title, body, cover } = req.body || {};
+  const { title, body, cover, category } = req.body || {};
   if (!title || title.trim().length < 1 || title.length > 80)
     return res.status(400).json({ error: "标题需 1-80 字" });
   if (!body || body.trim().length < 1 || body.length > 20000)
     return res.status(400).json({ error: "正文需 1-20000 字" });
-  const info = db.prepare("INSERT INTO posts (user_id, title, body, cover) VALUES (?, ?, ?, ?)")
-    .run(req.user.id, title.trim(), body.trim(), cover || null);
+  const cat = CATEGORIES.includes(category) ? category : "闲聊";
+  const info = db.prepare("INSERT INTO posts (user_id, title, body, cover, category) VALUES (?, ?, ?, ?, ?)")
+    .run(req.user.id, title.trim(), body.trim(), cover || null, cat);
   res.json({ ok: true, id: info.lastInsertRowid, status: "待审核" });
 });
 
@@ -257,7 +279,7 @@ app.get("/api/mine", requireAuth, (req, res) => {
 
 app.get("/api/posts/:id/comments", (req, res) => {
   const rows = db.prepare(`
-    SELECT c.id, c.body, c.created_at, u.nickname AS author
+    SELECT c.id, c.body, c.created_at, u.nickname AS author, u.avatar AS author_avatar
     FROM comments c JOIN users u ON u.id = c.user_id
     WHERE c.post_id = ? ORDER BY c.id ASC`).all(req.params.id);
   res.json({ comments: rows });
@@ -295,6 +317,34 @@ app.post("/api/upload", requireAuth, upload.array("files", 6), async (req, res) 
     res.json({ ok: true, urls });
   } catch (e) {
     res.status(500).json({ error: "上传失败" });
+  }
+});
+
+// 注册时的头像上传（匿名可用，仅限图片，≤5MB）
+const AVATAR_EXT = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif"]);
+const avatarUpload = multer({
+  storage: multer.diskStorage({
+    destination: UPLOAD_DIR,
+    filename: (req, file, cb) => {
+      const ext = path.extname(file.originalname || "").toLowerCase();
+      cb(null, "av" + Date.now().toString(36) + crypto.randomBytes(3).toString("hex") + (AVATAR_EXT.has(ext) ? ext : ".bin"));
+    },
+  }),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    if (AVATAR_EXT.has(ext)) cb(null, true);
+    else cb(new Error("头像仅支持 jpg/png/webp/gif"));
+  },
+});
+
+app.post("/api/upload/avatar", avatarUpload.single("avatar"), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: "未选择文件" });
+    const urls = await saveFiles([req.file]);
+    res.json({ ok: true, url: urls[0] });
+  } catch (e) {
+    res.status(400).json({ error: e.message || "头像上传失败" });
   }
 });
 

@@ -80,6 +80,20 @@ const isActive = (href: string) =>
       <slot />
     </main>
 
+    <!-- 窄屏左侧滑出导航（鼠标靠近左边缘或点 ☰ 显示） -->
+    <div class="nav-drawer-zone" id="nav-zone" aria-hidden="true"></div>
+    <nav class="nav-drawer" id="nav-drawer" aria-label="侧边导航">
+      {
+        navItems.map((item) => (
+          <a href={item.href} class:list={[{ active: isActive(item.href) }]}>
+            <span aria-hidden="true">{item.icon}</span>
+            {item.label}
+          </a>
+        ))
+      }
+    </nav>
+    <button class="nav-drawer-handle" id="nav-handle" aria-label="打开导航">☰</button>
+
     <a class="fab" href="/upload/" title="投稿一份回忆">📮</a>
 
     <footer class="site-footer">
@@ -94,6 +108,27 @@ const isActive = (href: string) =>
         </p>
       </div>
     </footer>
+
+    <script is:inline>
+      // 左侧滑出导航：鼠标靠近左边缘滑出，点击 ☰ 切换，选完自动收起
+      (function () {
+        var zone = document.getElementById("nav-zone");
+        var drawer = document.getElementById("nav-drawer");
+        var handle = document.getElementById("nav-handle");
+        if (!zone || !drawer || !handle) return;
+        function open() { drawer.classList.add("open"); }
+        function close() { drawer.classList.remove("open"); }
+        zone.addEventListener("mouseenter", open);
+        drawer.addEventListener("mouseleave", close);
+        handle.addEventListener("click", function () { drawer.classList.toggle("open"); });
+        drawer.addEventListener("click", function (e) {
+          if (e.target.closest("a")) close();
+        });
+        document.addEventListener("click", function (e) {
+          if (!e.target.closest(".nav-drawer") && !e.target.closest(".nav-drawer-handle") && !e.target.closest(".nav-drawer-zone")) close();
+        });
+      })();
+    </script>
 
     <script is:inline>
       // 右上角全局用户区：全站同步登录态

@@ -3,16 +3,23 @@ import BaseLayout from "../../../layouts/BaseLayout.astro";
 import Sidebar from "../../../components/Sidebar.astro";
 ---
 
-<BaseLayout title="审核管理" description="站长审核待发布的社区回忆">
+<BaseLayout title="审核管理" description="站长审核待发布的社区回忆与访客投稿">
   <div class="page-body">
     <div class="layout">
       <div class="layout-main">
         <section class="tag-page-header">
           <h1>🛡️ 审核管理</h1>
-          <p>仅站长可见：批准或驳回待发布的回忆</p>
+          <p>仅站长可见：批准或驳回待发布的回忆与访客投稿</p>
         </section>
+
         <section class="side-box">
+          <h3 class="card-title"><span>📝</span>社区帖子待审</h3>
           <div id="review-list"><p class="upload-hint">加载中……</p></div>
+        </section>
+
+        <section class="side-box">
+          <h3 class="card-title"><span>📮</span>访客投稿信箱</h3>
+          <div id="submission-list"><p class="upload-hint">加载中……</p></div>
         </section>
       </div>
       <Sidebar />
@@ -27,44 +34,83 @@ import Sidebar from "../../../components/Sidebar.astro";
           return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
         });
       }
-      function load() {
+      function mediaHtml(urls) {
+        if (!urls || !urls.length) return "";
+        return '<div class="cp-body">' + urls.map(function (u) {
+          return '<a href="' + escapeHtml(u) + '" target="_blank" rel="noopener">' + escapeHtml(u.split("/").pop()) + "</a>";
+        }).join(" · ") + "</div>";
+      }
+      function bindActions(container, cls, url) {
+        container.querySelectorAll("." + cls).forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            btn.disabled = true;
+            fetch(url + btn.dataset.id, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: btn.dataset.act }),
+            })
+              .then(function (r) { return r.json(); })
+              .then(function (d) { if (d.ok) load(); else btn.disabled = false; });
+          });
+        });
+      }
+
+      function loadPosts() {
         fetch("/api/review").then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
           .then(function (res) {
             var list = $("review-list");
             if (res.ok === false) {
               list.innerHTML = '<p class="upload-hint">' + escapeHtml(res.d.error || "无权访问") + '。<a href="/community/">先去登录站长账号</a></p>';
-              return;
+              return false;
             }
             if (!res.d.pending || res.d.pending.length === 0) {
               list.innerHTML = '<p class="upload-hint">🎉 没有待审核的帖子</p>';
+            } else {
+              list.innerHTML = res.d.pending.map(function (p) {
+                return '<div class="review-item">' +
+                  '<strong>' + escapeHtml(p.title) + '</strong>' +
+                  '<span class="cp-meta">✍️ ' + escapeHtml(p.author) + " · " + p.created_at.slice(0, 16).replace("T", " ") + '</span>' +
+                  '<div class="prose cp-body">' + escapeHtml(p.body).slice(0, 500) + '</div>' +
+                  '<div class="review-actions">' +
+                  '<button class="upload-btn rv-btn" data-id="' + p.id + '" data-act="approve">✅ 批准发布</button>' +
+                  '<button class="upload-btn upload-btn-ghost rv-btn" data-id="' + p.id + '" data-act="reject">🗑️ 驳回</button>' +
+                  '</div></div>';
+              }).join("");
+              bindActions(list, "rv-btn", "/api/review/");
+            }
+            return true;
+          });
+      }
+
+      function loadSubmissions() {
+        fetch("/api/review/submissions").then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            var list = $("submission-list");
+            if (res.ok === false) {
+              list.innerHTML = '<p class="upload-hint">' + escapeHtml(res.d.error || "无权访问") + '。<a href="/community/">先去登录站长账号</a></p>';
               return;
             }
-            list.innerHTML = res.d.pending.map(function (p) {
-              return '<div class="review-item" data-id="' + p.id + '">' +
-                '<strong>' + escapeHtml(p.title) + '</strong>' +
-                '<span class="cp-meta">✍️ ' + escapeHtml(p.author) + " · " + p.created_at.slice(0, 16).replace("T", " ") + '</span>' +
-                '<div class="prose cp-body">' + escapeHtml(p.body).slice(0, 500) + '</div>' +
+            if (!res.d.pending || res.d.pending.length === 0) {
+              list.innerHTML = '<p class="upload-hint">📭 信箱空空的，还没有访客投稿</p>';
+              return;
+            }
+            list.innerHTML = res.d.pending.map(function (s) {
+              return '<div class="review-item">' +
+                '<strong>' + escapeHtml(s.title) + '</strong>' +
+                '<span class="cp-meta">💌 ' + escapeHtml(s.name) +
+                (s.contact ? "（" + escapeHtml(s.contact) + "）" : "") + " · " + s.created_at.slice(0, 16).replace("T", " ") + '</span>' +
+                '<div class="prose cp-body">' + escapeHtml(s.body).slice(0, 500) + '</div>' +
+                mediaHtml(s.media) +
                 '<div class="review-actions">' +
-                '<button class="upload-btn rv-approve" data-id="' + p.id + '">✅ 批准发布</button>' +
-                '<button class="upload-btn upload-btn-ghost rv-reject" data-id="' + p.id + '">🗑️ 驳回</button>' +
+                '<button class="upload-btn sb-btn" data-id="' + s.id + '" data-act="approve">✅ 批准并发布</button>' +
+                '<button class="upload-btn upload-btn-ghost sb-btn" data-id="' + s.id + '" data-act="reject">🗑️ 驳回</button>' +
                 '</div></div>';
             }).join("");
-            list.querySelectorAll(".rv-approve").forEach(function (btn) {
-              btn.addEventListener("click", function () { act(btn.dataset.id, "approve"); });
-            });
-            list.querySelectorAll(".rv-reject").forEach(function (btn) {
-              btn.addEventListener("click", function () { act(btn.dataset.id, "reject"); });
-            });
-          }).catch(function () { $("review-list").innerHTML = '<p class="upload-hint">网络错误</p>'; });
+            bindActions(list, "sb-btn", "/api/review/submissions/");
+          });
       }
-      function act(id, action) {
-        fetch("/api/review/" + id, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: action }),
-        }).then(function (r) { return r.json(); })
-          .then(function (d) { if (d.ok) load(); });
-      }
+
+      function load() { loadPosts(); loadSubmissions(); }
       load();
     })();
   </script>

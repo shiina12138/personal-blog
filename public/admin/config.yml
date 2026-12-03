@@ -1,13 +1,17 @@
 backend:
-  name: git-gateway
+  name: github
+  repo: shiina12138/personal-blog
   branch: main
+  # OAuth 登录由本站 Node 后端代理（server/index.js 的 /api/oauth/*）
+  base_url: http://43.142.240.13
+  auth_endpoint: /api/oauth/auth
 
 # 编辑工作流：成员写的文章先进入「草稿」，站长审核后才能发布
 publish_mode: editorial_workflow
 
 # 界面语言与站点信息
 locale: zh_Hans
-site_url: https://personal-blog-wdm5.netlify.app
+site_url: http://43.142.240.13
 display_url: 紫藤回忆录
 
 media_folder: public/images

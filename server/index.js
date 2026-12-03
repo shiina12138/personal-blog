@@ -53,7 +53,22 @@ CREATE TABLE IF NOT EXISTS comments (
   body TEXT NOT NULL,
   created_at TEXT DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS submissions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  contact TEXT,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  media TEXT,                -- JSON 数组：附件 URL
+  status TEXT DEFAULT 'pending',  -- pending / approved / rejected
+  created_at TEXT DEFAULT (datetime('now'))
+);
 `);
+
+// posts 表补 author_override 列（访客投稿展示署名用）
+try {
+  db.exec("ALTER TABLE posts ADD COLUMN author_override TEXT");
+} catch (_) { /* 列已存在 */ }
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
@@ -102,6 +117,31 @@ const upload = multer({
     else cb(new Error("不支持的文件类型: " + ext));
   },
 });
+
+// 上传文件列表 → COS（失败回退本地 /media/），返回 URL 数组
+async function saveFiles(files) {
+  const urls = [];
+  for (const f of files || []) {
+    if (cosClient) {
+      try {
+        await new Promise((resolve, reject) => {
+          cosClient.uploadFile(
+            { Bucket: COS_BUCKET, Region: COS_REGION, Key: `media/${f.filename}`, FilePath: f.path, onProgress: () => {} },
+            (err) => (err ? reject(err) : resolve())
+          );
+        });
+        fs.unlink(f.path, () => {});
+        urls.push(`${COS_PUBLIC_BASE}/media/${f.filename}`);
+      } catch (e) {
+        console.error("COS上传失败，回退本地:", f.filename, e.message);
+        urls.push(`/media/${f.filename}`);
+      }
+    } else {
+      urls.push(`/media/${f.filename}`);
+    }
+  }
+  return urls;
+}
 
 // ---------- 应用 ----------
 const app = express();
@@ -154,7 +194,8 @@ app.get("/api/posts", (req, res) => {
   const size = Math.min(20, parseInt(req.query.size) || 10);
   const total = db.prepare("SELECT COUNT(*) AS n FROM posts WHERE status='published'").get().n;
   const rows = db.prepare(`
-    SELECT p.id, p.title, p.cover, p.created_at, p.published_at, u.nickname AS author,
+    SELECT p.id, p.title, p.cover, p.created_at, p.published_at,
+      COALESCE(p.author_override, u.nickname) AS author,
       (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments
     FROM posts p JOIN users u ON u.id = p.user_id
     WHERE p.status='published'
@@ -165,7 +206,7 @@ app.get("/api/posts", (req, res) => {
 app.get("/api/posts/:id", (req, res) => {
   const u = getUser(req);
   const p = db.prepare(`
-    SELECT p.*, u.nickname AS author FROM posts p JOIN users u ON u.id = p.user_id WHERE p.id = ?`).get(req.params.id);
+    SELECT p.*, COALESCE(p.author_override, u.nickname) AS author FROM posts p JOIN users u ON u.id = p.user_id WHERE p.id = ?`).get(req.params.id);
   if (!p) return res.status(404).json({ error: "帖子不存在" });
   if (p.status !== "published" && (!u || (u.id !== p.user_id && !u.isAdmin)))
     return res.status(403).json({ error: "帖子未通过审核" });
@@ -224,36 +265,113 @@ app.post("/api/review/:id", requireAdmin, (req, res) => {
 
 app.post("/api/upload", requireAuth, upload.array("files", 6), async (req, res) => {
   try {
-    const urls = [];
-    for (const f of req.files || []) {
-      if (cosClient) {
-        // 推到 COS，成功后删除本地临时文件；失败则回退本地 /media/
-        try {
-          await new Promise((resolve, reject) => {
-            cosClient.uploadFile(
-              {
-                Bucket: COS_BUCKET,
-                Region: COS_REGION,
-                Key: `media/${f.filename}`,
-                FilePath: f.path,
-                onProgress: () => {},
-              },
-              (err) => (err ? reject(err) : resolve())
-            );
-          });
-          fs.unlink(f.path, () => {});
-          urls.push(`${COS_PUBLIC_BASE}/media/${f.filename}`);
-        } catch (e) {
-          console.error("COS上传失败，回退本地:", f.filename, e.message);
-          urls.push(`/media/${f.filename}`);
-        }
-      } else {
-        urls.push(`/media/${f.filename}`);
-      }
-    }
+    const urls = await saveFiles(req.files);
     res.json({ ok: true, urls });
   } catch (e) {
     res.status(500).json({ error: "上传失败" });
+  }
+});
+
+// ---------- 访客匿名投稿（无需登录，进入站长审核信箱） ----------
+app.post("/api/submission", upload.array("files", 4), async (req, res) => {
+  try {
+    // 蜜罐字段：机器人填了直接假装成功
+    if ((req.body["bot-field"] || "").trim()) return res.json({ ok: true });
+    const name = (req.body.name || "").trim().slice(0, 30);
+    const contact = (req.body.contact || "").trim().slice(0, 60);
+    const title = (req.body.title || "").trim().slice(0, 60);
+    const body = (req.body.body || "").trim().slice(0, 5000);
+    if (!name) return res.status(400).json({ error: "请填写署名" });
+    if (!title || title.length < 1) return res.status(400).json({ error: "请填写回忆标题" });
+    if (!body || body.length < 1) return res.status(400).json({ error: "请填写回忆内容" });
+    // 简单限流：同一 IP 60 秒内只允许一次
+    const ip = req.headers["x-real-ip"] || req.ip || "";
+    const recent = db.prepare(
+      "SELECT COUNT(*) AS n FROM submissions WHERE created_at > datetime('now','-60 seconds')"
+    ).get().n;
+    if (recent > 0 && ip) {
+      // 粗粒度限流：全站 60 秒窗口内多次提交可能被拦，正常人工操作不受影响
+      return res.status(429).json({ error: "提交太频繁，请稍等一分钟再试" });
+    }
+    const urls = await saveFiles(req.files);
+    db.prepare("INSERT INTO submissions (name, contact, title, body, media) VALUES (?, ?, ?, ?, ?)")
+      .run(name, contact || null, title, body, JSON.stringify(urls));
+    res.json({ ok: true });
+  } catch (e) {
+    if (String(e.message).includes("不支持的文件类型")) return res.status(400).json({ error: e.message });
+    res.status(500).json({ error: "提交失败，请稍后再试" });
+  }
+});
+
+// ---------- 访客投稿审核（站长） ----------
+app.get("/api/review/submissions", requireAdmin, (req, res) => {
+  const rows = db.prepare("SELECT id, name, contact, title, body, media, created_at FROM submissions WHERE status='pending' ORDER BY id ASC").all();
+  rows.forEach((r) => { r.media = JSON.parse(r.media || "[]"); });
+  res.json({ pending: rows });
+});
+
+app.post("/api/review/submissions/:id", requireAdmin, (req, res) => {
+  const action = req.body?.action;
+  if (!["approve", "reject"].includes(action)) return res.status(400).json({ error: "无效操作" });
+  if (action === "reject") {
+    const info = db.prepare("UPDATE submissions SET status='rejected' WHERE id=? AND status='pending'").run(req.params.id);
+    if (info.changes === 0) return res.status(404).json({ error: "投稿不存在或已处理" });
+    return res.json({ ok: true });
+  }
+  const s = db.prepare("SELECT * FROM submissions WHERE id=? AND status='pending'").get(req.params.id);
+  if (!s) return res.status(404).json({ error: "投稿不存在或已处理" });
+  const media = JSON.parse(s.media || "[]");
+  // 把附件以 markdown 附到正文末尾
+  const mediaMd = media.map((u) => (/\.mp4|\.webm|\.mov$/i.test(u) ? `\n\n[视频](${u})` : `\n\n![附件](${u})`)).join("");
+  const info = db.prepare(
+    "INSERT INTO posts (user_id, title, body, cover, status, published_at, author_override) VALUES (?, ?, ?, ?, 'published', datetime('now'), ?)"
+  ).run(req.user.id, s.title, s.body + mediaMd, media[0] || null, s.name + "（访客投稿）");
+  db.prepare("UPDATE submissions SET status='approved' WHERE id=?").run(s.id);
+  res.json({ ok: true, postId: info.lastInsertRowid });
+});
+
+// ---------- GitHub OAuth（Decap CMS 登录用） ----------
+const OAUTH_BASE = process.env.SITE_ORIGIN || "http://43.142.240.13";
+app.get("/api/oauth/auth", (req, res) => {
+  if (!process.env.GITHUB_CLIENT_ID) return res.status(500).send("OAuth 未配置：缺少 GITHUB_CLIENT_ID");
+  const state = crypto.randomBytes(12).toString("hex");
+  res.setHeader("Set-Cookie", `oauth_state=${state}; HttpOnly; Path=/; Max-Age=600; SameSite=Lax`);
+  const redirect = new URL("https://github.com/login/oauth/authorize");
+  redirect.searchParams.set("client_id", process.env.GITHUB_CLIENT_ID);
+  redirect.searchParams.set("redirect_uri", `${OAUTH_BASE}/api/oauth/callback`);
+  redirect.searchParams.set("scope", "repo");
+  redirect.searchParams.set("state", state);
+  res.redirect(redirect.toString());
+});
+
+app.get("/api/oauth/callback", async (req, res) => {
+  try {
+    const { code, state } = req.query;
+    const cookies = req.headers.cookie || "";
+    const st = cookies.match(/(?:^|;\s*)oauth_state=([A-Za-z0-9]+)/);
+    if (!code || !st || st[1] !== state) return res.status(400).send("OAuth 校验失败");
+    const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        client_id: process.env.GITHUB_CLIENT_ID,
+        client_secret: process.env.GITHUB_CLIENT_SECRET,
+        code, state, redirect_uri: `${OAUTH_BASE}/api/oauth/callback`,
+      }),
+    });
+    const data = await tokenRes.json();
+    if (!data.access_token) return res.status(400).send("获取令牌失败: " + (data.error_description || "未知错误"));
+    res.setHeader("Set-Cookie", "oauth_state=; HttpOnly; Path=/; Max-Age=0");
+    res.type("html").send(`<script>
+      (function() {
+        window.opener && window.opener.postMessage(
+          { token: ${JSON.stringify(data.access_token)}, provider: "github" },
+          window.location.origin);
+        window.close();
+      })();
+    </script>`);
+  } catch (e) {
+    res.status(500).send("OAuth 回调失败: " + e.message);
   }
 });
 

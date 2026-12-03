@@ -10,6 +10,7 @@ const blog = defineCollection({
     author: z.string().default("Shiina"),
     cover: z.string().optional(),
     audio: z.string().optional(),
+    video: z.string().optional(),
     tags: z.array(z.string()).default([]),
     description: z.string().optional(),
   }),

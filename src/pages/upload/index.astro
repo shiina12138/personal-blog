@@ -18,8 +18,8 @@ import { SITE_TITLE } from "../../consts";
           <section class="side-box upload-card">
             <h3><span>💌</span>访客投稿（无需登录）</h3>
             <p class="upload-hint">
-              写下你想收藏的一段回忆，并可以附上最多 3 张照片，提交后会进入站长的审核信箱，通过后就会展示在网站上。
-              想传更多照片？联系站长成为成员，用下面的写作通道。
+              写下你想收藏的一段回忆，并可以附上最多 3 张照片或 1 段短视频，提交后会进入站长的审核信箱，通过后就会展示在网站上。
+              想传更多内容？联系站长成为成员，用下面的写作通道。
             </p>
             <form name="memory-submission" method="POST" data-netlify="true" netlify-honeypot="bot-field" id="upload-form">
               <input type="hidden" name="form-name" value="memory-submission" />
@@ -53,6 +53,10 @@ import { SITE_TITLE } from "../../consts";
               <p>
                 <label for="f-photo3">照片 3（选填）</label>
                 <input id="f-photo3" name="photo3" type="file" accept="image/*" />
+              </p>
+              <p>
+                <label for="f-video">附上视频（选填，短视频更佳，总附件不超过 8MB）</label>
+                <input id="f-video" name="video1" type="file" accept="video/*" />
               </p>
               <button class="upload-btn" type="submit">🌸 提交回忆</button>
               <p class="upload-success" id="upload-success" hidden>

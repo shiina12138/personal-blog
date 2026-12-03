@@ -6,6 +6,22 @@
   <meta name="robots" content="noindex" />
   <title>紫藤回忆录 · 审核后台</title>
   <link rel="stylesheet" href="/admin/custom.css" />
+  <script>
+    // polyfill：HTTP 环境下 crypto.randomUUID 不可用（仅 HTTPS/localhost 提供），CMS 启动依赖它
+    (function () {
+      try {
+        if (!window.crypto) window.crypto = {};
+        if (typeof window.crypto.randomUUID !== "function") {
+          window.crypto.randomUUID = function () {
+            return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+              var r = (Math.random() * 16) | 0;
+              return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+            });
+          };
+        }
+      } catch (e) { /* ignore */ }
+    })();
+  </script>
 </head>
 <body>
   <script src="https://unpkg.com/decap-cms@^3.0.0/dist/decap-cms.js"></script>

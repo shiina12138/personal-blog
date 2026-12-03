@@ -69,9 +69,9 @@ const isActive = (href: string) =>
             />
             <div class="search-dropdown" id="search-dropdown" hidden></div>
           </div>
-          <a class="avatar-link" href="/admin/" title="后台管理（审核回忆）">
-            <img src="/images/avatar.webp" alt="站长头像" width="36" height="36" />
-          </a>
+          <div class="header-user" id="header-user">
+            <!-- 由 JS 按 /api/me 渲染：未登录=登录按钮；已登录=头像+昵称 → /account/ -->
+          </div>
         </div>
       </div>
     </header>
@@ -94,6 +94,40 @@ const isActive = (href: string) =>
         </p>
       </div>
     </footer>
+
+    <script is:inline>
+      // 右上角全局用户区：全站同步登录态
+      (function () {
+        var box = document.getElementById("header-user");
+        if (!box) return;
+        function esc(s) {
+          return String(s || "").replace(/[&<>"']/g, function (c) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+          });
+        }
+        function avatarHtml(url, name) {
+          if (url) return '<img src="' + esc(url) + '" alt="" />';
+          var nm = name || "?";
+          var ch = esc(nm.trim().charAt(0).toUpperCase() || "?");
+          var h = 0;
+          for (var i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) >>> 0;
+          return '<span class="hu-fallback" style="background:hsl(' + (h % 360) + ',55%,42%)">' + ch + "</span>";
+        }
+        function render(user) {
+          if (user) {
+            var name = esc(user.nickname || user.username);
+            box.innerHTML =
+              '<a class="hu-profile" href="/account/" title="我的账户">' +
+              avatarHtml(user.avatar, user.nickname || user.username) +
+              '<span class="hu-name">' + name + "</span></a>";
+          } else {
+            box.innerHTML = '<a class="hu-login" href="/community/#join">登录</a>';
+          }
+        }
+        fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) { render(d.user); })
+          .catch(function () { render(null); });
+      })();
+    </script>
 
     <script is:inline define:vars={{ searchIndex }}>
       (function () {

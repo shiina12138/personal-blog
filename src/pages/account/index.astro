@@ -1,0 +1,188 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="我的账户" description="查看与修改你的账户信息">
+  <div class="page-body">
+    <div class="layout">
+      <div class="layout-main">
+        <!-- 未登录提示 -->
+        <section class="side-box community-card" id="guest-tip" hidden>
+          <h3 class="card-title"><span>🔒</span>请先登录</h3>
+          <p class="upload-hint">登录后才能查看和修改你的账户信息。</p>
+          <div class="center-submit">
+            <a class="btn-gradient" href="/community/#join">→ 去登录</a>
+          </div>
+        </section>
+
+        <!-- 账户主体 -->
+        <div id="account-main" hidden>
+          <!-- 资料卡 -->
+          <section class="side-box community-card">
+            <h3 class="card-title"><span>👤</span>我的账户</h3>
+            <div class="acct-head">
+              <span class="avatar-slot" id="ac-avatar"></span>
+              <div class="acct-head-main">
+                <strong id="ac-name">…</strong>
+                <small id="ac-username"></small>
+                <label for="ac-avatar-file" class="acct-avatar-btn">更换头像</label>
+                <input id="ac-avatar-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden />
+                <small>jpg / png / webp / gif，≤5MB</small>
+              </div>
+            </div>
+            <form id="profile-form" class="auth-form">
+              <p class="field">
+                <label for="ac-nick">昵称</label>
+                <input id="ac-nick" placeholder="评论区展示的名字" />
+              </p>
+              <p class="field">
+                <label for="ac-email">邮箱</label>
+                <input id="ac-email" type="email" placeholder="选填，方便找回密码" />
+                <small>仅站长可见</small>
+              </p>
+              <div class="acct-actions">
+                <button class="btn-gradient" type="submit">保存修改</button>
+                <button class="link-btn" type="button" id="logout-btn">退出登录</button>
+              </div>
+              <p class="form-msg" id="profile-msg"></p>
+            </form>
+          </section>
+
+          <!-- 修改密码 -->
+          <section class="side-box community-card">
+            <h3 class="card-title"><span>🔑</span>修改密码</h3>
+            <form id="password-form" class="auth-form">
+              <p class="field">
+                <label for="pw-old">当前密码</label>
+                <input id="pw-old" type="password" autocomplete="current-password" placeholder="请输入当前密码" />
+              </p>
+              <p class="field">
+                <label for="pw-new">新密码</label>
+                <input id="pw-new" type="password" autocomplete="new-password" placeholder="请输入新密码" />
+                <small>至少 6 位</small>
+              </p>
+              <button class="btn-gradient" type="submit">更新密码</button>
+              <p class="form-msg" id="password-msg"></p>
+            </form>
+          </section>
+
+          <!-- 站长后台入口 -->
+          <section class="side-box community-card" id="admin-box" hidden>
+            <h3 class="card-title"><span>🛡️</span>站长后台</h3>
+            <p class="upload-hint">只有站长账号能看到这一栏。</p>
+            <div class="member-links">
+              <a class="btn-pill" href="/community/review/">🛡️ 进入后台（审核管理）</a>
+              <a class="btn-pill" href="/admin/">🔐 写作后台</a>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      function msg(id, text, ok) {
+        var el = $(id);
+        el.textContent = text || "";
+        el.classList.toggle("ok", !!ok);
+      }
+      function esc(s) {
+        return String(s || "").replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      var user = null;
+      var newAvatarUrl = null; // 换头像后暂存的 COS 地址
+
+      function renderAvatar(url, name) {
+        if (url) {
+          $("ac-avatar").innerHTML = '<img class="avatar avatar-big" src="' + esc(url) + '" alt="" />';
+        } else {
+          var nm = name || "?";
+          var ch = esc(nm.trim().charAt(0).toUpperCase() || "?");
+          var h = 0;
+          for (var i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) >>> 0;
+          $("ac-avatar").innerHTML = '<span class="avatar avatar-big avatar-fallback" style="background:hsl(' + (h % 360) + ',55%,42%)">' + ch + "</span>";
+        }
+      }
+
+      fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) {
+        user = d.user;
+        if (!user) {
+          $("guest-tip").hidden = false;
+          return;
+        }
+        $("account-main").hidden = false;
+        $("ac-name").textContent = user.nickname || user.username;
+        $("ac-username").textContent = "@" + user.username;
+        $("ac-nick").value = user.nickname || "";
+        $("ac-email").value = user.email || "";
+        renderAvatar(user.avatar, user.nickname || user.username);
+        if (user.isAdmin) $("admin-box").hidden = false;
+      });
+
+      // 更换头像：先传 COS 拿地址
+      $("ac-avatar-file").addEventListener("change", function () {
+        var f = this.files[0];
+        if (!f) return;
+        if (f.size > 5 * 1024 * 1024) { msg("profile-msg", "头像不能超过 5MB", false); this.value = ""; return; }
+        renderAvatar(URL.createObjectURL(f), user.nickname || user.username);
+        var fd = new FormData();
+        fd.append("avatar", f);
+        msg("profile-msg", "头像上传中……", true);
+        fetch("/api/upload/avatar", { method: "POST", body: fd })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) { msg("profile-msg", res.d.error || "头像上传失败", false); return; }
+            newAvatarUrl = res.d.url;
+            msg("profile-msg", "头像已就绪，点「保存修改」生效", true);
+          }).catch(function () { msg("profile-msg", "头像上传出错", false); });
+      });
+
+      // 保存资料
+      $("profile-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var body = { nickname: $("ac-nick").value.trim(), email: $("ac-email").value.trim() };
+        if (newAvatarUrl) body.avatar = newAvatarUrl;
+        fetch("/api/profile", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) { msg("profile-msg", res.d.error || "保存失败", false); return; }
+            user.nickname = body.nickname || user.username;
+            user.avatar = newAvatarUrl || user.avatar;
+            newAvatarUrl = null;
+            $("ac-name").textContent = user.nickname || user.username;
+            renderAvatar(user.avatar, user.nickname || user.username);
+            msg("profile-msg", "已保存 ✓ 刷新页面后右上角也会同步更新", true);
+          }).catch(function () { msg("profile-msg", "网络错误，稍后再试", false); });
+      });
+
+      // 修改密码
+      $("password-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        fetch("/api/password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ oldPassword: $("pw-old").value, newPassword: $("pw-new").value }),
+        }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) { msg("password-msg", res.d.error || "修改失败", false); return; }
+            msg("password-msg", "密码已更新 ✓", true);
+            e.target.reset();
+          }).catch(function () { msg("password-msg", "网络错误，稍后再试", false); });
+      });
+
+      // 退出登录
+      $("logout-btn").addEventListener("click", function () {
+        fetch("/api/logout", { method: "POST" }).then(function () {
+          location.href = "/community/";
+        });
+      });
+    })();
+  </script>
+</BaseLayout>

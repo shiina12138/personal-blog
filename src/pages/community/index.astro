@@ -14,10 +14,6 @@ import Sidebar from "../../components/Sidebar.astro";
             <p class="ch-stats" id="ch-stats">正在加载社区数据……</p>
           </div>
           <div class="ch-actions">
-            <a class="ch-user" href="/community/mine/" id="ch-user" hidden>
-              <span class="avatar-slot" id="ch-avatar"></span>
-              <span id="ch-name"></span>
-            </a>
             <a class="btn-gradient ch-publish" href="/community/new/" id="ch-publish" hidden>✏️ 发布回忆</a>
             <a class="btn-pill ch-login" href="#join" id="ch-login" hidden>登录 / 注册</a>
           </div>
@@ -105,9 +101,8 @@ import Sidebar from "../../components/Sidebar.astro";
           <div id="member-greeting" hidden>
             <p class="upload-hint">🌸 <strong id="mg-name"></strong>，欢迎回来！点右上角「发布回忆」分享新内容，或继续浏览上面的帖子。</p>
             <p class="member-links" style="margin-top:0.4rem">
+              <a href="/account/">👤 我的账户</a>
               <a href="/community/mine/">🏠 我的帖子</a>
-              <a href="/community/review/" id="mg-review" hidden>🛡️ 审核管理</a>
-              <a href="/admin/" id="mg-admin" hidden>🔐 写作后台</a>
               <button class="link-btn" id="logout-btn">退出登录</button>
             </p>
           </div>
@@ -156,14 +151,9 @@ import Sidebar from "../../components/Sidebar.astro";
         $("auth-panel").hidden = logged;
         $("member-greeting").hidden = !logged;
         $("ch-publish").hidden = !logged;
-        $("ch-user").hidden = !logged;
         $("ch-login").hidden = logged;
         if (logged) {
           $("mg-name").textContent = user.nickname || user.username;
-          $("ch-name").textContent = user.nickname || user.username;
-          $("ch-avatar").innerHTML = avatarHtml(user.avatar, user.nickname || user.username, false);
-          $("mg-review").hidden = !user.isAdmin;
-          $("mg-admin").hidden = !user.isAdmin;
         }
       }
 

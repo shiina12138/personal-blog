@@ -89,7 +89,7 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 // ---------- 会话工具 ----------
 const sessions = {
   create: db.prepare("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, datetime('now', '+30 days'))"),
-  get: db.prepare("SELECT s.*, u.username, u.nickname, u.is_admin, u.avatar FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > datetime('now')"),
+  get: db.prepare("SELECT s.*, u.username, u.nickname, u.is_admin, u.avatar, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > datetime('now')"),
   del: db.prepare("DELETE FROM sessions WHERE token = ?"),
 };
 
@@ -97,7 +97,7 @@ function getUser(req) {
   const sid = (req.headers.cookie || "").match(/(?:^|;\s*)sid=([A-Za-z0-9]+)/);
   if (!sid) return null;
   const row = sessions.get.get(sid[1]);
-  return row ? { id: row.user_id, username: row.username, nickname: row.nickname, avatar: row.avatar || null, isAdmin: !!row.is_admin } : null;
+  return row ? { id: row.user_id, username: row.username, nickname: row.nickname, avatar: row.avatar || null, email: row.email || null, isAdmin: !!row.is_admin } : null;
 }
 
 function requireAuth(req, res, next) {
@@ -209,6 +209,40 @@ app.post("/api/logout", (req, res) => {
 app.get("/api/me", (req, res) => {
   const u = getUser(req);
   res.json({ user: u || null });
+});
+
+// 修改个人资料（昵称 / 邮箱 / 头像）
+app.post("/api/profile", requireAuth, (req, res) => {
+  const { nickname, email, avatar } = req.body || {};
+  const mail = (email || "").trim().slice(0, 100) || null;
+  if (mail && !/^\S+@\S+\.\S+$/.test(mail))
+    return res.status(400).json({ error: "邮箱格式不正确" });
+  const pic = (avatar || "").trim() || null;
+  if (pic && !/^https?:\/\/.+/i.test(pic))
+    return res.status(400).json({ error: "头像地址不正确" });
+  const nick = (nickname || "").trim().slice(0, 20) || req.user.username;
+  try {
+    db.prepare("UPDATE users SET nickname = ?, email = ?, avatar = ? WHERE id = ?")
+      .run(nick, mail, pic, req.user.id);
+    res.json({ ok: true });
+  } catch (e) {
+    if (String(e.message).includes("users.email"))
+      return res.status(400).json({ error: "该邮箱已被其他账号使用" });
+    res.status(400).json({ error: "保存失败，请稍后再试" });
+  }
+});
+
+// 修改密码
+app.post("/api/password", requireAuth, (req, res) => {
+  const { oldPassword, newPassword } = req.body || {};
+  const u = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user.id);
+  if (!u || !bcrypt.compareSync(oldPassword || "", u.pass_hash))
+    return res.status(400).json({ error: "当前密码不正确" });
+  if (!newPassword || newPassword.length < 6 || newPassword.length > 64)
+    return res.status(400).json({ error: "新密码需 6-64 位" });
+  db.prepare("UPDATE users SET pass_hash = ? WHERE id = ?")
+    .run(bcrypt.hashSync(newPassword, 10), req.user.id);
+  res.json({ ok: true });
 });
 
 function makeExcerpt(body, n) {

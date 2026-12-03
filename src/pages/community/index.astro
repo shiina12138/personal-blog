@@ -9,29 +9,49 @@ import Sidebar from "../../components/Sidebar.astro";
       <div class="layout-main">
         <section class="tag-page-header">
           <h1>💬 回忆社区</h1>
-          <p>注册账号发布你的回忆（审核通过后公开），登录后可以评论和查看自己的帖子</p>
+          <p>分享你的故事，让回忆被更多人看见</p>
         </section>
 
-        <!-- 用户面板：未登录=登录/注册表单；已登录=用户信息+发帖表单 -->
-        <section class="side-box community-user-card" id="user-card">
-          <div id="auth-panel">
-            <div class="auth-tabs">
-              <button class="auth-tab active" data-tab="login">🔑 登录</button>
-              <button class="auth-tab" data-tab="register">🌱 注册</button>
+        <!-- 用户面板：未登录=登录/注册；已登录=发布回忆 -->
+        <section class="side-box community-card" id="user-card">
+          <div id="auth-panel" hidden>
+            <h3 class="card-title"><span>🌸</span>加入社区</h3>
+            <div class="auth-seg">
+              <button class="auth-seg-btn active" data-tab="login"><span>→</span> 登 录</button>
+              <button class="auth-seg-btn" data-tab="register"><span>🌱</span> 注 册</button>
             </div>
             <form id="login-form" class="auth-form">
-              <p><label>用户名 <input name="username" required autocomplete="username" /></label></p>
-              <p><label>密码 <input name="password" type="password" required autocomplete="current-password" /></label></p>
-              <button class="upload-btn" type="submit">登录</button>
+              <p class="field">
+                <label for="li-user">用户名</label>
+                <input id="li-user" name="username" required autocomplete="username" placeholder="请输入用户名" />
+                <small>注册时填写的用户名</small>
+              </p>
+              <p class="field">
+                <label for="li-pass">密码</label>
+                <input id="li-pass" name="password" type="password" required autocomplete="current-password" placeholder="请输入密码" />
+                <small>至少 6 位</small>
+              </p>
+              <button class="btn-gradient" type="submit"><span>→</span> 登 录</button>
               <p class="form-msg" id="login-msg"></p>
             </form>
             <form id="register-form" class="auth-form" hidden>
-              <p><label>用户名（2-20位，中文/字母/数字） <input name="username" required /></label></p>
-              <p><label>昵称（选填，评论区显示） <input name="nickname" /></label></p>
-              <p><label>密码（至少6位） <input name="password" type="password" required autocomplete="new-password" /></label></p>
-              <button class="upload-btn" type="submit">注册</button>
+              <p class="field">
+                <label for="rg-user">用户名</label>
+                <input id="rg-user" name="username" required autocomplete="username" placeholder="请输入用户名" />
+                <small>2-20 位，中文 / 字母 / 数字</small>
+              </p>
+              <p class="field">
+                <label for="rg-nick">昵称（选填）</label>
+                <input id="rg-nick" name="nickname" placeholder="请输入昵称" />
+                <small>评论区展示</small>
+              </p>
+              <p class="field">
+                <label for="rg-pass">密码</label>
+                <input id="rg-pass" name="password" type="password" required autocomplete="new-password" placeholder="请输入密码" />
+                <small>至少 6 位</small>
+              </p>
+              <button class="btn-gradient" type="submit">注 册</button>
               <p class="form-msg" id="register-msg"></p>
-              <p class="upload-hint">💡 第一个注册的账号自动成为站长</p>
             </form>
           </div>
 
@@ -44,25 +64,39 @@ import Sidebar from "../../components/Sidebar.astro";
                 <button class="link-btn" id="logout-btn">退出登录</button>
               </span>
             </div>
+            <h3 class="card-title"><span>🌸</span>发布回忆</h3>
             <form id="post-form">
-              <p><label for="p-title">回忆标题</label>
-                <input id="p-title" name="title" required maxlength="80" placeholder="给这段回忆起个名字" /></p>
-              <p><label for="p-body">回忆内容</label>
-                <textarea id="p-body" name="body" rows="6" required maxlength="20000" placeholder="写下你想分享的回忆……"></textarea></p>
-              <p><label for="p-files">附上照片/视频/音频（最多 6 个，单个 ≤25MB）</label>
-                <input id="p-files" name="files" type="file" multiple accept="image/*,video/*,audio/*" /></p>
+              <p class="field">
+                <label for="p-title">回忆标题</label>
+                <input id="p-title" name="title" required maxlength="80" placeholder="给这段回忆起个名字" />
+              </p>
+              <p class="field">
+                <label for="p-body">回忆内容</label>
+                <textarea id="p-body" name="body" rows="6" required maxlength="20000" placeholder="写下你想分享的回忆……"></textarea>
+              </p>
+              <p class="field">
+                <label for="p-files">附件上传</label>
+                <small class="field-hint-top">照片 / 视频 / 音频（最多 6 个，单个 ≤25MB）</small>
+                <input id="p-files" name="files" type="file" multiple accept="image/*,video/*,audio/*" />
+              </p>
               <div class="upload-preview" id="post-preview" hidden></div>
-              <button class="upload-btn" type="submit">🌸 发布回忆（提交审核）</button>
+              <div class="center-submit">
+                <button class="btn-gradient btn-wide" type="submit">✈ 发布回忆</button>
+              </div>
               <p class="form-msg" id="post-msg"></p>
             </form>
           </div>
         </section>
 
-        <!-- 帖子列表 -->
+        <!-- 最新回忆：封面卡片网格 -->
         <section class="side-box">
-          <h3><span>📚</span>最新回忆</h3>
-          <div id="post-list" class="community-list"><p class="upload-hint">加载中……</p></div>
-          <button class="load-more-btn" id="load-more" hidden>加载更多</button>
+          <div class="sec-head">
+            <h3><span>🌸</span>最新回忆</h3>
+          </div>
+          <div class="community-grid" id="post-list"><p class="upload-hint">加载中……</p></div>
+          <div class="center-submit">
+            <button class="btn-pill" id="load-more" hidden>加载更多</button>
+          </div>
         </section>
       </div>
       <Sidebar />
@@ -79,6 +113,11 @@ import Sidebar from "../../components/Sidebar.astro";
         el.textContent = text || "";
         el.classList.toggle("ok", !!ok);
       }
+      function escapeHtml(s) {
+        return String(s || "").replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
 
       // ---- 登录状态 ----
       fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) {
@@ -93,14 +132,13 @@ import Sidebar from "../../components/Sidebar.astro";
         if (logged) {
           $("member-name").textContent = user.nickname || user.username;
           $("review-link").hidden = !user.isAdmin;
-          if (user.isAdmin) $("review-link").hidden = false;
         }
       }
 
       // 登录/注册切换
-      document.querySelectorAll(".auth-tab").forEach(function (btn) {
+      document.querySelectorAll(".auth-seg-btn").forEach(function (btn) {
         btn.addEventListener("click", function () {
-          document.querySelectorAll(".auth-tab").forEach(function (b) { b.classList.remove("active"); });
+          document.querySelectorAll(".auth-seg-btn").forEach(function (b) { b.classList.remove("active"); });
           btn.classList.add("active");
           $("login-form").hidden = btn.dataset.tab !== "login";
           $("register-form").hidden = btn.dataset.tab !== "register";
@@ -161,8 +199,8 @@ import Sidebar from "../../components/Sidebar.astro";
 
         var uploadAndPost = function (cover) {
           var bodyText = $("p-body").value.trim();
-          var lines = "";
           var urls = (window.__postUrls || []);
+          var lines = "";
           urls.forEach(function (u, i) { lines += "\n\n![附件" + (i + 1) + "](" + u + ")"; });
           return fetch("/api/posts", {
             method: "POST",
@@ -171,7 +209,7 @@ import Sidebar from "../../components/Sidebar.astro";
           }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
             .then(function (res) {
               if (!res.ok) { msg("post-msg", res.d.error || "发布失败", false); return; }
-              msg("post-msg", "🌸 发布成功！等待站长审核通过后公开", true);
+              msg("post-msg", "🌸 发布成功！等待审核通过后公开", true);
               $("post-form").reset();
               $("post-preview").hidden = true;
               window.__postUrls = [];
@@ -194,13 +232,22 @@ import Sidebar from "../../components/Sidebar.astro";
         }
       });
 
-      // ---- 帖子列表 ----
+      // ---- 帖子列表（封面卡片网格）----
       var page = 1, loading = false;
+      function card(post) {
+        var cover = post.cover
+          ? '<img class="cg-thumb" src="' + escapeHtml(post.cover) + '" loading="lazy" alt="" />'
+          : '<div class="cg-thumb cg-ph"><span>🌸</span></div>';
+        return '<a class="cg-card" href="/community/post/?id=' + post.id + '">' + cover +
+          '<div class="cg-body"><strong class="cg-title">' + escapeHtml(post.title) + '</strong>' +
+          '<span class="cg-meta"><em>👤 ' + escapeHtml(post.author) + " · " + String(post.published_at || "").slice(0, 10) + '</em>' +
+          '<em>💬 ' + post.comments + '</em></span></div></a>';
+      }
       function loadPosts(p, reset) {
         if (loading) return;
         loading = true;
         if (reset) { page = 1; $("post-list").innerHTML = '<p class="upload-hint">加载中……</p>'; }
-        fetch("/api/posts?page=" + p + "&size=10")
+        fetch("/api/posts?page=" + p + "&size=9")
           .then(function (r) { return r.json(); })
           .then(function (d) {
             var list = $("post-list");
@@ -208,27 +255,13 @@ import Sidebar from "../../components/Sidebar.astro";
             if (d.posts.length === 0 && p === 1) {
               list.innerHTML = '<p class="upload-hint">还没有公开的社区回忆，来发第一篇吧～</p>';
             }
-            d.posts.forEach(function (post) {
-              var a = document.createElement("a");
-              a.className = "community-post";
-              a.href = "/community/post/?id=" + post.id;
-              a.innerHTML = '<strong>' + escapeHtml(post.title) + '</strong>' +
-                '<span class="cp-meta">' + escapeHtml(post.author) + " · " + post.published_at.slice(0, 10) +
-                " · 💬 " + post.comments + '</span>';
-              list.appendChild(a);
-            });
+            list.insertAdjacentHTML("beforeend", d.posts.map(card).join(""));
             $("load-more").hidden = d.posts.length < d.size;
             page = p + 1;
             loading = false;
           }).catch(function () { loading = false; });
       }
       $("load-more").addEventListener("click", function () { loadPosts(page, false); });
-
-      function escapeHtml(s) {
-        return String(s || "").replace(/[&<>"']/g, function (c) {
-          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-        });
-      }
       loadPosts(1, true);
     })();
   </script>

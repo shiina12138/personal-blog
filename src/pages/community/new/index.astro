@@ -25,6 +25,7 @@ import Sidebar from "../../../components/Sidebar.astro";
               <span class="member-hello" id="np-user-chip"></span>
             </div>
             <h2 class="cp-title">✏️ 发布回忆</h2>
+            <div id="np-quote" class="np-quote-box" hidden></div>
             <form id="np-form">
               <p class="field">
                 <label>选择分类</label>
@@ -118,7 +119,31 @@ import Sidebar from "../../../components/Sidebar.astro";
         $("np-user-chip").innerHTML = avatarHtml(d.user.avatar, d.user.nickname || d.user.username) +
           " <strong>" + escapeHtml(d.user.nickname || d.user.username) + "</strong>" +
           (d.user.isAdmin ? ' <span class="cat-chip">站长</span>' : "");
+        loadQuote();
       });
+
+      // 引用模式：?quote=帖子ID
+      var quoteId = new URLSearchParams(location.search).get("quote");
+      function loadQuote() {
+        if (!quoteId) return;
+        fetch("/api/posts/" + quoteId).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            var box = $("np-quote");
+            if (!res.ok || !res.d.post) {
+              box.hidden = false;
+              box.innerHTML = '<p class="upload-hint">⚠️ 要引用的帖子不存在或未公开，将以普通帖子发布。</p>';
+              quoteId = null;
+              return;
+            }
+            var q = res.d.post;
+            box.hidden = false;
+            box.innerHTML =
+              '<span class="qc-label">↪ 引用 @' + escapeHtml(q.author) + " 的帖子</span>" +
+              "<strong>" + escapeHtml(q.title) + "</strong>" +
+              "<p>" + escapeHtml((q.body || "").replace(/\s+/g, " ").slice(0, 80)) + "</p>" +
+              '<a class="qc-cancel" href="/community/new/">× 取消引用</a>';
+          });
+      }
 
       $("np-form").addEventListener("submit", function (e) {
         e.preventDefault();
@@ -135,7 +160,7 @@ import Sidebar from "../../../components/Sidebar.astro";
           return fetch("/api/posts", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ title: $("np-title").value.trim(), body: body + lines, cover: cover, category: cat }),
+            body: JSON.stringify({ title: $("np-title").value.trim(), body: body + lines, cover: cover, category: cat, quoteOf: quoteId || null }),
           }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
             .then(function (res) {
               if (!res.ok) { msgEl.classList.remove("ok"); msgEl.textContent = res.d.error || "发布失败"; return; }

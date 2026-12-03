@@ -264,12 +264,19 @@ import Sidebar from "../../components/Sidebar.astro";
         var thumb = post.cover
           ? '<img class="feed-thumb" src="' + escapeHtml(post.cover) + '" loading="lazy" alt="" />'
           : "";
+        var quote = post.quote_id
+          ? '<span class="feed-quote">↪ 引用 @' + escapeHtml(post.quote_author) + '：「' + escapeHtml(post.quote_title) + '」</span>'
+          : "";
         return '<a class="feed-row" href="/community/post/?id=' + post.id + '">' +
           av +
           '<div class="feed-main">' +
           '<strong class="feed-title">' + escapeHtml(post.title) + '<span class="cat-chip">' + escapeHtml(post.category || "闲聊") + "</span></strong>" +
           (post.excerpt ? '<span class="feed-excerpt">' + escapeHtml(post.excerpt) + "</span>" : "") +
-          '<span class="feed-meta">✍️ ' + escapeHtml(post.author) + " · " + String(post.published_at || "").slice(0, 10) + " · 💬 " + post.comments + "</span>" +
+          quote +
+          '<span class="feed-meta">✍️ ' + escapeHtml(post.author) + " · " + String(post.published_at || "").slice(0, 10) +
+          " · 💬 " + post.comments +
+          ' · <span class="feed-like' + (post.liked ? " on" : "") + '" data-id="' + post.id + '">❤️ <i>' + post.likes + "</i></span>" +
+          "</span>" +
           "</div>" + thumb + "</a>";
       }
       function loadPosts(p, reset) {
@@ -295,6 +302,23 @@ import Sidebar from "../../components/Sidebar.astro";
       }
       $("load-more").addEventListener("click", function () { loadPosts(page, false); });
       loadPosts(1, true);
+
+      // 信息流内点赞（阻止跳转到详情）
+      $("feed-list").addEventListener("click", function (e) {
+        var t = e.target.closest(".feed-like");
+        if (!t) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!user) { location.href = "/community/#join"; return; }
+        var id = t.dataset.id;
+        fetch("/api/posts/" + id + "/like", { method: "POST" })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) return;
+            t.classList.toggle("on", res.d.liked);
+            t.querySelector("i").textContent = res.d.likes;
+          });
+      });
     })();
   </script>
 </BaseLayout>

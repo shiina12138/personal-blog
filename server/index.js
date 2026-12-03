@@ -87,6 +87,13 @@ try {
   db.exec("ALTER TABLE users ADD COLUMN gender TEXT DEFAULT '保密'");
   db.exec("ALTER TABLE users ADD COLUMN birthday TEXT");
 } catch (_) { /* 列已存在 */ }
+// 点赞 / 收藏表（联合主键防重复）
+db.exec("CREATE TABLE IF NOT EXISTS likes (user_id INTEGER NOT NULL, post_id INTEGER NOT NULL, created_at TEXT DEFAULT (datetime('now')), PRIMARY KEY (user_id, post_id))");
+db.exec("CREATE TABLE IF NOT EXISTS favorites (user_id INTEGER NOT NULL, post_id INTEGER NOT NULL, created_at TEXT DEFAULT (datetime('now')), PRIMARY KEY (user_id, post_id))");
+// 引用帖列：quote_of 指向被引用的帖子 id
+try {
+  db.exec("ALTER TABLE posts ADD COLUMN quote_of INTEGER");
+} catch (_) { /* 列已存在 */ }
 
 const CATEGORIES = ["回忆", "照片", "音乐", "祝福", "闲聊"];
 
@@ -294,18 +301,45 @@ app.get("/api/posts", (req, res) => {
     : db.prepare("SELECT COUNT(*) AS n FROM posts WHERE status='published'").get()
   ).n;
   let rows = db.prepare(`
-    SELECT p.id, p.title, p.cover, p.category, p.created_at, p.published_at, p.body,
+    SELECT p.id, p.title, p.cover, p.category, p.created_at, p.published_at, p.body, p.quote_of,
       COALESCE(p.author_override, u.nickname) AS author,
       COALESCE(p.author_override, '') = '' AND u.avatar IS NOT NULL AS has_author_avatar,
       u.avatar AS author_avatar,
-      (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments
+      (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments,
+      (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS likes,
+      q.id AS quote_id, q.title AS quote_title, q.body AS quote_body,
+      COALESCE(q.author_override, qu.nickname) AS quote_author
     FROM posts p JOIN users u ON u.id = p.user_id
+    LEFT JOIN posts q ON q.id = p.quote_of
+    LEFT JOIN users qu ON qu.id = q.user_id
     ${where}
     ORDER BY p.published_at DESC LIMIT ? OFFSET ?`).all(...(cat ? [cat] : []), size, (page - 1) * size);
+  // 当前用户的点赞 / 收藏状态
+  const me = getUser(req);
+  const likedSet = new Set();
+  const favSet = new Set();
+  if (me && rows.length) {
+    const ids = rows.map((r) => r.id);
+    const ph = ids.map(() => "?").join(",");
+    db.prepare(`SELECT post_id FROM likes WHERE user_id = ? AND post_id IN (${ph})`).all(me.id, ...ids)
+      .forEach((x) => likedSet.add(x.post_id));
+    db.prepare(`SELECT post_id FROM favorites WHERE user_id = ? AND post_id IN (${ph})`).all(me.id, ...ids)
+      .forEach((x) => favSet.add(x.post_id));
+  }
   rows = rows.map((r) => {
     const excerpt = makeExcerpt(r.body, 80);
     delete r.body;
-    return Object.assign(r, { excerpt: excerpt, author_avatar: r.has_author_avatar ? r.author_avatar : null });
+    const out = Object.assign(r, {
+      excerpt: excerpt,
+      author_avatar: r.has_author_avatar ? r.author_avatar : null,
+      liked: likedSet.has(r.id),
+      favorited: favSet.has(r.id),
+    });
+    if (r.quote_id) {
+      out.quote_excerpt = makeExcerpt(r.quote_body, 50);
+    }
+    delete r.quote_body;
+    return out;
   });
   rows.forEach((r) => delete r.has_author_avatar);
   res.json({ total, page, size, categories: CATEGORIES, posts: rows });
@@ -314,24 +348,82 @@ app.get("/api/posts", (req, res) => {
 app.get("/api/posts/:id", (req, res) => {
   const u = getUser(req);
   const p = db.prepare(`
-    SELECT p.*, COALESCE(p.author_override, u.nickname) AS author, u.avatar AS author_avatar FROM posts p JOIN users u ON u.id = p.user_id WHERE p.id = ?`).get(req.params.id);
+    SELECT p.*, COALESCE(p.author_override, u.nickname) AS author, u.avatar AS author_avatar,
+      q.title AS quote_title, q.body AS quote_body, q.cover AS quote_cover,
+      COALESCE(q.author_override, qu.nickname) AS quote_author
+    FROM posts p JOIN users u ON u.id = p.user_id
+    LEFT JOIN posts q ON q.id = p.quote_of
+    LEFT JOIN users qu ON qu.id = q.user_id
+    WHERE p.id = ?`).get(req.params.id);
   if (!p) return res.status(404).json({ error: "帖子不存在" });
   if (p.status !== "published" && (!u || (u.id !== p.user_id && !u.isAdmin)))
     return res.status(403).json({ error: "帖子未通过审核" });
   p.author_avatar = p.author_override ? null : p.author_avatar;
+  p.likes = db.prepare("SELECT COUNT(*) AS n FROM likes WHERE post_id = ?").get(p.id).n;
+  p.favorites = db.prepare("SELECT COUNT(*) AS n FROM favorites WHERE post_id = ?").get(p.id).n;
+  p.liked = !!(u && db.prepare("SELECT 1 FROM likes WHERE user_id = ? AND post_id = ?").get(u.id, p.id));
+  p.favorited = !!(u && db.prepare("SELECT 1 FROM favorites WHERE user_id = ? AND post_id = ?").get(u.id, p.id));
+  if (p.quote_title) p.quote_excerpt = makeExcerpt(p.quote_body, 100);
+  delete p.quote_body;
   res.json({ post: p });
 });
 
 app.post("/api/posts", requireAuth, (req, res) => {
-  const { title, body, cover, category } = req.body || {};
+  const { title, body, cover, category, quoteOf } = req.body || {};
   if (!title || title.trim().length < 1 || title.length > 80)
     return res.status(400).json({ error: "标题需 1-80 字" });
   if (!body || body.trim().length < 1 || body.length > 20000)
     return res.status(400).json({ error: "正文需 1-20000 字" });
   const cat = CATEGORIES.includes(category) ? category : "闲聊";
-  const info = db.prepare("INSERT INTO posts (user_id, title, body, cover, category) VALUES (?, ?, ?, ?, ?)")
-    .run(req.user.id, title.trim(), body.trim(), cover || null, cat);
+  let quoteId = null;
+  if (quoteOf) {
+    const q = db.prepare("SELECT id FROM posts WHERE id = ? AND status = 'published'").get(parseInt(quoteOf) || 0);
+    if (!q) return res.status(400).json({ error: "引用的帖子不存在或未公开" });
+    quoteId = q.id;
+  }
+  const info = db.prepare("INSERT INTO posts (user_id, title, body, cover, category, quote_of) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(req.user.id, title.trim(), body.trim(), cover || null, cat, quoteId);
   res.json({ ok: true, id: info.lastInsertRowid, status: "待审核" });
+});
+
+// 点赞（切换）
+app.post("/api/posts/:id/like", requireAuth, (req, res) => {
+  const p = db.prepare("SELECT id FROM posts WHERE id = ? AND status = 'published'").get(req.params.id);
+  if (!p) return res.status(404).json({ error: "帖子不存在" });
+  const has = db.prepare("SELECT 1 FROM likes WHERE user_id = ? AND post_id = ?").get(req.user.id, p.id);
+  if (has) db.prepare("DELETE FROM likes WHERE user_id = ? AND post_id = ?").run(req.user.id, p.id);
+  else db.prepare("INSERT INTO likes (user_id, post_id) VALUES (?, ?)").run(req.user.id, p.id);
+  const likes = db.prepare("SELECT COUNT(*) AS n FROM likes WHERE post_id = ?").get(p.id).n;
+  res.json({ ok: true, liked: !has, likes });
+});
+
+// 收藏（切换）
+app.post("/api/posts/:id/favorite", requireAuth, (req, res) => {
+  const p = db.prepare("SELECT id FROM posts WHERE id = ? AND status = 'published'").get(req.params.id);
+  if (!p) return res.status(404).json({ error: "帖子不存在" });
+  const has = db.prepare("SELECT 1 FROM favorites WHERE user_id = ? AND post_id = ?").get(req.user.id, p.id);
+  if (has) db.prepare("DELETE FROM favorites WHERE user_id = ? AND post_id = ?").run(req.user.id, p.id);
+  else db.prepare("INSERT INTO favorites (user_id, post_id) VALUES (?, ?)").run(req.user.id, p.id);
+  const favorites = db.prepare("SELECT COUNT(*) AS n FROM favorites WHERE post_id = ?").get(p.id).n;
+  res.json({ ok: true, favorited: !has, favorites });
+});
+
+// 我的收藏列表
+app.get("/api/favorites", requireAuth, (req, res) => {
+  const rows = db.prepare(`
+    SELECT p.id, p.title, p.cover, p.category, f.created_at AS saved_at, p.body,
+      COALESCE(p.author_override, u.nickname) AS author
+    FROM favorites f
+    JOIN posts p ON p.id = f.post_id
+    JOIN users u ON u.id = p.user_id
+    WHERE f.user_id = ? AND p.status = 'published'
+    ORDER BY f.created_at DESC`).all(req.user.id);
+  res.json({
+    favorites: rows.map((r) => ({
+      id: r.id, title: r.title, cover: r.cover, category: r.category,
+      author: r.author, saved_at: r.saved_at, excerpt: makeExcerpt(r.body, 60),
+    })),
+  });
 });
 
 app.get("/api/mine", requireAuth, (req, res) => {

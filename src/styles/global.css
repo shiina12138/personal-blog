@@ -711,6 +711,207 @@ img {
   font-size: 0.85rem;
 }
 
+/* 信息流：点赞按钮 / 引用预览 */
+.feed-like {
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+.feed-like:hover {
+  color: #f472b6;
+}
+
+.feed-like.on {
+  color: #f472b6;
+  font-weight: 600;
+}
+
+.feed-like.on i {
+  font-style: normal;
+}
+
+.feed-quote {
+  display: block;
+  margin: 0.35rem 0 0.1rem;
+  padding: 0.4rem 0.7rem;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  background: var(--accent-soft);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 详情页操作栏 */
+.detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 1.4rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.42rem 1.05rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.18s ease;
+}
+
+.act-btn i {
+  font-style: normal;
+  font-weight: 600;
+}
+
+.act-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.act-btn.on {
+  background: linear-gradient(135deg, #7c5ce0, #a78bfa);
+  border-color: transparent;
+  color: #fff;
+}
+
+.act-btn.on:hover {
+  color: #fff;
+}
+
+/* 引用帖卡片（详情页 / 发布页） */
+.quote-card {
+  display: block;
+  margin-top: 1.2rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 12px;
+  background: var(--accent-soft);
+  text-decoration: none;
+  transition: border-color 0.2s ease;
+}
+
+.quote-card:hover {
+  border-color: var(--accent);
+}
+
+.qc-label {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.quote-card strong {
+  display: block;
+  color: var(--text);
+  font-size: 0.95rem;
+  margin-bottom: 0.25rem;
+}
+
+.quote-card p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.np-quote-box {
+  margin-bottom: 1.1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+
+.np-quote-box strong {
+  display: block;
+  color: var(--text);
+  margin-bottom: 0.25rem;
+}
+
+.np-quote-box p {
+  margin: 0 0 0.4rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qc-cancel {
+  color: #f87171;
+  font-size: 0.8rem;
+}
+
+/* 收藏列表（个人中心） */
+.fav-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding: 0.8rem 0.5rem;
+  border-radius: 12px;
+  text-decoration: none;
+  transition: background 0.18s ease;
+}
+
+.fav-row:hover {
+  background: var(--accent-soft);
+}
+
+.fav-row + .fav-row {
+  border-top: 1px solid var(--border);
+}
+
+.fav-row img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.fav-main {
+  min-width: 0;
+}
+
+.fav-main strong {
+  display: block;
+  color: var(--text);
+  font-size: 0.95rem;
+  margin-bottom: 0.15rem;
+}
+
+.fav-main small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  margin-bottom: 0.3rem;
+}
+
+.fav-main p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ---------- Hero 横幅 ---------- */
 
 .hero {

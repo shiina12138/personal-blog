@@ -20,6 +20,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
         <nav class="acct-menu">
           <button class="acct-menu-item active" data-sec="info"><span>👤</span>我的信息</button>
           <button class="acct-menu-item" data-sec="safe"><span>🔒</span>账号安全</button>
+          <button class="acct-menu-item" data-sec="fav"><span>⭐</span>我的收藏</button>
           <a class="acct-menu-item" href="/community/mine/"><span>🏠</span>我的帖子</a>
           <a class="acct-menu-item" href="/community/review/" id="side-admin" hidden><span>🛡️</span>后台管理</a>
           <button class="acct-menu-item acct-logout" id="logout-btn"><span>🚪</span>退出登录</button>
@@ -104,6 +105,12 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
               <span class="form-msg" id="profile-msg"></span>
             </div>
           </form>
+        </section>
+
+        <!-- 我的收藏 -->
+        <section class="acct-sec" id="sec-fav" hidden>
+          <h3 class="acct-sec-title">我的收藏</h3>
+          <div id="fav-list"><p class="upload-hint">加载中……</p></div>
         </section>
 
         <!-- 账号安全 -->
@@ -217,8 +224,34 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
           btn.classList.add("active");
           $("sec-info").hidden = btn.dataset.sec !== "info";
           $("sec-safe").hidden = btn.dataset.sec !== "safe";
+          $("sec-fav").hidden = btn.dataset.sec !== "fav";
+          if (btn.dataset.sec === "fav") loadFavs();
         });
       });
+
+      // 我的收藏（首次打开时加载）
+      var favLoaded = false;
+      function loadFavs() {
+        if (favLoaded) return;
+        favLoaded = true;
+        fetch("/api/favorites").then(function (r) { return r.json(); }).then(function (d) {
+          var box = $("fav-list");
+          if (!d.favorites || d.favorites.length === 0) {
+            box.innerHTML = '<p class="upload-hint">还没有收藏，去帖子详情页点 ⭐ 收藏喜欢的回忆吧～</p>';
+            return;
+          }
+          box.innerHTML = d.favorites.map(function (f) {
+            return '<a class="fav-row" href="/community/post/?id=' + f.id + '">' +
+              (f.cover ? '<img src="' + esc(f.cover) + '" loading="lazy" alt="" />' : "") +
+              '<div class="fav-main"><strong>' + esc(f.title) + '<span class="cat-chip">' + esc(f.category || "闲聊") + "</span></strong>" +
+              "<small>✍️ " + esc(f.author) + " · 收藏于 " + String(f.saved_at || "").slice(0, 10) + "</small>" +
+              "<p>" + esc(f.excerpt || "") + "</p></div></a>";
+          }).join("");
+        }).catch(function () {
+          $("fav-list").innerHTML = '<p class="upload-hint">加载失败，稍后再试</p>';
+          favLoaded = false;
+        });
+      }
 
       // 性别选择
       document.querySelectorAll("#gender-pills button").forEach(function (b) {

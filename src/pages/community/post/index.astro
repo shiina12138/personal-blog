@@ -87,16 +87,57 @@ import Sidebar from "../../../components/Sidebar.astro";
             else if (/\.(mp3|m4a|wav)$/i.test(u)) mediaHtml += '<audio controls preload="none" src="' + u + '"></audio>';
             else mediaHtml += '<img src="' + u + '" loading="lazy" alt="附件" />';
           });
+          // 引用帖卡片
+          var quoteHtml = p.quote_title
+            ? '<a class="quote-card" href="/community/post/?id=' + p.quote_of + '">' +
+              '<span class="qc-label">↪ 引用 @' + escapeHtml(p.quote_author) + " 的帖子</span>" +
+              "<strong>" + escapeHtml(p.quote_title) + "</strong>" +
+              "<p>" + escapeHtml(p.quote_excerpt || "") + "</p></a>"
+            : "";
           $("post-detail").innerHTML =
             '<div class="detail-head">' + avatarHtml(p.author_avatar, p.author) +
             '<div><h2 class="cp-title">' + escapeHtml(p.title) + (p.category ? '<span class="cat-chip">' + escapeHtml(p.category) + "</span>" : "") + '</h2>' +
             '<p class="cp-meta">✍️ ' + escapeHtml(p.author) + " · " + String(p.published_at || p.created_at).slice(0, 10) + '</p></div></div>' +
             mediaHtml +
-            '<div class="prose cp-body">' + renderBody(p.body) + '</div>';
+            '<div class="prose cp-body">' + renderBody(p.body) + "</div>" +
+            '<div class="detail-actions">' +
+            '<button class="act-btn' + (p.liked ? " on" : "") + '" id="act-like">❤️ <i>' + p.likes + "</i> 点赞</button>" +
+            '<button class="act-btn' + (p.favorited ? " on" : "") + '" id="act-fav">⭐ <i>' + p.favorites + "</i> 收藏</button>" +
+            '<a class="act-btn" href="/community/new/?quote=' + p.id + '">↪ 引用</a>' +
+            "</div>" +
+            quoteHtml;
+          bindActions(p);
           loadComments();
         }).catch(function () {
           $("post-detail").innerHTML = '<p class="upload-hint">网络错误，请刷新重试</p>';
         });
+
+      // 点赞 / 收藏切换
+      function bindActions(p) {
+        var likeBtn = $("act-like");
+        var favBtn = $("act-fav");
+        function toggle(url, btn, key) {
+          if (!user) {
+            $("comment-msg").textContent = "请先登录再操作哦～";
+            return;
+          }
+          fetch(url, { method: "POST" })
+            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+            .then(function (res) {
+              if (!res.ok) return;
+              var n = btn.querySelector("i");
+              btn.classList.toggle("on", res.d[key]);
+              if (key === "liked") n.textContent = res.d.likes;
+              else n.textContent = res.d.favorites;
+            });
+        }
+        likeBtn.addEventListener("click", function () {
+          toggle("/api/posts/" + p.id + "/like", likeBtn, "liked");
+        });
+        favBtn.addEventListener("click", function () {
+          toggle("/api/posts/" + p.id + "/favorite", favBtn, "favorited");
+        });
+      }
 
       function loadComments() {
         fetch("/api/posts/" + postId + "/comments")

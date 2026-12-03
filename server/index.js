@@ -7,10 +7,17 @@ import multer from "multer";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import COS from "cos-nodejs-sdk-v5";
 
 const PORT = process.env.PORT || 3000;
 const UPLOAD_DIR = process.env.UPLOAD_DIR || "/home/ubuntu/uploads";
 const MAX_UPLOAD_MB = 25;
+const COS_BUCKET = process.env.COS_BUCKET || "ziteng-img-1548659532";
+const COS_REGION = process.env.COS_REGION || "ap-shanghai";
+const cosClient = process.env.COS_SECRET_ID
+  ? new COS({ SecretId: process.env.COS_SECRET_ID, SecretKey: process.env.COS_SECRET_KEY })
+  : null;
+const COS_PUBLIC_BASE = `https://${COS_BUCKET}.cos.${COS_REGION}.myqcloud.com`;
 
 const db = new Database("/home/ubuntu/wisteria-api/data.db");
 db.pragma("journal_mode = WAL");
@@ -215,9 +222,39 @@ app.post("/api/review/:id", requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
-app.post("/api/upload", requireAuth, upload.array("files", 6), (req, res) => {
-  const urls = (req.files || []).map((f) => `/media/${f.filename}`);
-  res.json({ ok: true, urls });
+app.post("/api/upload", requireAuth, upload.array("files", 6), async (req, res) => {
+  try {
+    const urls = [];
+    for (const f of req.files || []) {
+      if (cosClient) {
+        // 推到 COS，成功后删除本地临时文件；失败则回退本地 /media/
+        try {
+          await new Promise((resolve, reject) => {
+            cosClient.uploadFile(
+              {
+                Bucket: COS_BUCKET,
+                Region: COS_REGION,
+                Key: `media/${f.filename}`,
+                FilePath: f.path,
+                onProgress: () => {},
+              },
+              (err) => (err ? reject(err) : resolve())
+            );
+          });
+          fs.unlink(f.path, () => {});
+          urls.push(`${COS_PUBLIC_BASE}/media/${f.filename}`);
+        } catch (e) {
+          console.error("COS上传失败，回退本地:", f.filename, e.message);
+          urls.push(`/media/${f.filename}`);
+        }
+      } else {
+        urls.push(`/media/${f.filename}`);
+      }
+    }
+    res.json({ ok: true, urls });
+  } catch (e) {
+    res.status(500).json({ error: "上传失败" });
+  }
 });
 
 app.listen(PORT, "127.0.0.1", () => console.log(`wisteria-api on :${PORT}`));

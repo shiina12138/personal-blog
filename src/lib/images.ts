@@ -1,16 +1,18 @@
 // 图片与正文工具函数
 
 const PROD = import.meta.env.PROD;
+const COS_BASE = "https://ziteng-img-1548659532.cos.ap-shanghai.myqcloud.com";
 
 /**
- * 生产环境走 Netlify 图片 CDN（自动缩放 + 转 WebP），开发环境用原图。
- * w 为目标宽度（px）。
+ * 生产环境：图片全部走腾讯云 COS 直链（不占服务器带宽）；
+ * 本地开发用原图。w 参数保留兼容旧调用。
  */
 export function img(src: string | undefined, w: number): string {
   if (!src) return "";
   if (!PROD) return src;
-  const url = /^https?:\/\//.test(src) ? encodeURIComponent(src) : src;
-  return `/.netlify/images?url=${url}&w=${w}&fm=webp&q=72`;
+  if (/^https?:\/\//.test(src)) return src;
+  if (src.startsWith("/images/")) return COS_BASE + src;
+  return src;
 }
 
 /**

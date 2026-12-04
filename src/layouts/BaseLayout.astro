@@ -94,13 +94,14 @@ const isActive = (href: string) =>
     </nav>
     <button class="nav-drawer-handle" id="nav-handle" aria-label="打开导航">☰</button>
 
-    <!-- 访客一次性提醒弹窗 -->
+    <!-- 访客一次性提醒弹窗（过邀请码后对所有人弹一次，有账户→登录，没账户→注册） -->
     <div class="gate-remind" id="gate-remind" hidden>
       <div class="gr-card">
         <h3>🌸 欢迎来到紫藤回忆录</h3>
-        <p>你已通过邀请码进入。注册并登录后，可以发帖、评论、点赞和收藏哦～</p>
+        <p>你已通过邀请码进入。发帖、评论、点赞和收藏需要登录账号哦～</p>
         <div class="gr-actions">
-          <a class="btn-gradient" href="/community/#join">去注册 / 登录</a>
+          <a class="btn-gradient" href="/community/#join" id="gr-login">我有账户 · 直接登录</a>
+          <a class="btn-pill" href="/community/#register" id="gr-register">我没有账户 · 去注册</a>
           <button class="link-btn" id="gr-close">稍后再说</button>
         </div>
       </div>
@@ -178,21 +179,28 @@ const isActive = (href: string) =>
     </script>
 
     <script is:inline>
-      // 访客（已过门禁但未登录）弹窗提醒，仅提示一次
+      // 过邀请码进入后的欢迎弹窗：对所有人弹一次（无论有无账户——过码即先退出登录态）
+      // 关闭方式任选其一：稍后再说 / 去登录 / 去注册，任何一种都会永久标记不再弹（cookie + localStorage 双保险）
       (function () {
         var modal = document.getElementById("gate-remind");
         if (!modal) return;
-        fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) {
-          if (d.user) return;
-          return fetch("/api/gate/status").then(function (r) { return r.json(); }).then(function (s) {
-            if (!s.passed) return;
-            try { if (localStorage.getItem("gate-remind-seen")) return; } catch (e) {}
-            modal.hidden = false;
-            document.getElementById("gr-close").addEventListener("click", function () {
-              modal.hidden = true;
-              try { localStorage.setItem("gate-remind-seen", "1"); } catch (e) {}
-            });
-          });
+        function markSeen() {
+          try { localStorage.setItem("gate-remind-seen", "1"); } catch (e) {}
+          try { document.cookie = "gate_remind_seen=1; Path=/; Max-Age=31536000; SameSite=Lax"; } catch (e) {}
+        }
+        function seen() {
+          try { if (localStorage.getItem("gate-remind-seen")) return true; } catch (e) {}
+          try { if (/(?:^|;\s*)gate_remind_seen=1/.test(document.cookie)) return true; } catch (e) {}
+          return false;
+        }
+        ["gr-close", "gr-login", "gr-register"].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.addEventListener("click", markSeen);
+        });
+        fetch("/api/gate/status").then(function (r) { return r.json(); }).then(function (s) {
+          if (!s.passed || seen()) return;
+          modal.hidden = false;
+          document.getElementById("gr-close").addEventListener("click", function () { modal.hidden = true; });
         }).catch(function () {});
       })();
     </script>

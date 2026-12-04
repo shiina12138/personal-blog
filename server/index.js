@@ -561,7 +561,11 @@ app.post("/api/gate/verify", (req, res) => {
   const row = db.prepare("SELECT user_id FROM invite_codes WHERE code = ? AND status = 'approved'").get(code);
   if (row) {
     db.prepare("DELETE FROM gate_fails WHERE ip = ?").run(ip);
-    res.setHeader("Set-Cookie", `gate_token=${gateToken()}; HttpOnly; Path=/; Max-Age=31536000; SameSite=Lax`);
+    // 过邀请码视为"新访客进入"：无论之前是否登录，都先退出（邀请码为共享码，多人可能共用浏览器）
+    res.setHeader("Set-Cookie", [
+      `gate_token=${gateToken()}; HttpOnly; Path=/; Max-Age=31536000; SameSite=Lax`,
+      "sid=; HttpOnly; Path=/; Max-Age=0",
+    ]);
     return res.json({ ok: true });
   }
   const cur = db.prepare("SELECT count FROM gate_fails WHERE ip = ?").get(ip);

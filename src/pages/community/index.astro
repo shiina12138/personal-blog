@@ -196,6 +196,33 @@ import Sidebar from "../../components/Sidebar.astro";
         });
       });
 
+      // 支持 #join（登录）与 #register（注册）锚点直达：弹窗"去登录/去注册"跳转后自动切到对应标签页
+      // 若当前仍处于登录态（如旧会话未失效），先自动退出，保证看到的是登录/注册表单而不是欢迎卡
+      (function () {
+        var want = (location.hash || "").toLowerCase();
+        if (want !== "#join" && want !== "#register") return;
+        var tab = want === "#register" ? "register" : "login";
+        function activate() {
+          var target = document.querySelector('.auth-seg-btn[data-tab="' + tab + '"]');
+          if (target && !target.classList.contains("active")) target.click();
+          setTimeout(function () {
+            var el = document.getElementById("join");
+            if (el) el.scrollIntoView({ block: "start" });
+          }, 300);
+        }
+        fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) {
+          if (d.user) {
+            fetch("/api/logout", { method: "POST" }).then(function () {
+              user = null;
+              renderUser();
+              activate();
+            });
+          } else {
+            activate();
+          }
+        }).catch(function () { activate(); });
+      })();
+
       $("login-form").addEventListener("submit", function (e) {
         e.preventDefault();
         var f = e.target;

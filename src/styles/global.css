@@ -1065,7 +1065,8 @@ img {
   align-items: center;
 }
 
-.gr-actions .btn-gradient {
+.gr-actions .btn-gradient,
+.gr-actions .btn-pill {
   width: 100%;
   text-align: center;
 }

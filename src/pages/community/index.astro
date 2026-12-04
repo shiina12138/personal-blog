@@ -100,7 +100,7 @@ import Sidebar from "../../components/Sidebar.astro";
             </form>
           </div>
           <div id="member-greeting" hidden>
-            <p class="upload-hint">🌸 <strong id="mg-name"></strong>，欢迎回来！点右上角「发布回忆」分享新内容，或继续浏览上面的帖子。</p>
+            <p class="upload-hint">🌸 <strong id="mg-name"></strong><span id="mg-level"></span>，欢迎回来！点右上角「发布回忆」分享新内容，或继续浏览上面的帖子。</p>
             <p class="member-links" style="margin-top:0.4rem">
               <a href="/account/">👤 我的账户</a>
               <a href="/community/mine/">🏠 我的帖子</a>
@@ -141,6 +141,20 @@ import Sidebar from "../../components/Sidebar.astro";
         return '<span class="' + cls + ' avatar-fallback" style="background:hsl(' + hue + ',55%,42%)">' + ch + "</span>";
       }
 
+      // 等级徽章（Lv0-Lv6，配色参考 B 站）
+      function lvBadge(lv) {
+        var colors = ["#9aa0a6", "#6ba06e", "#58a05f", "#4a90d9", "#3f7ae0", "#d8a012", "#d63384"];
+        var c = colors[Math.min(Math.max(lv || 0, 0), 6)];
+        return '<span class="lv-badge" style="background:' + c + '">Lv' + (lv || 0) + "</span>";
+      }
+      // 行式信息流里整行是 <a>，用户名用 span + 点击跳转（避免嵌套链接）
+      function userSpan(name, username, lv) {
+        var n = escapeHtml(name);
+        var b = lvBadge(lv);
+        if (username) return '<span class="user-link" data-href="/user/?u=' + encodeURIComponent(username) + '">' + n + "</span>" + b;
+        return n + b;
+      }
+
       // ---- 登录状态 ----
       fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) {
         user = d.user;
@@ -155,6 +169,7 @@ import Sidebar from "../../components/Sidebar.astro";
         $("ch-login").hidden = logged;
         if (logged) {
           $("mg-name").textContent = user.nickname || user.username;
+          $("mg-level").innerHTML = user ? " " + lvBadge(user.level) : "";
         }
       }
 
@@ -327,7 +342,7 @@ import Sidebar from "../../components/Sidebar.astro";
           '<strong class="feed-title">' + escapeHtml(post.title) + '<span class="cat-chip">' + escapeHtml(post.category || "闲聊") + "</span></strong>" +
           (post.excerpt ? '<span class="feed-excerpt">' + escapeHtml(post.excerpt) + "</span>" : "") +
           quote +
-          '<span class="feed-meta">✍️ ' + escapeHtml(post.author) + " · " + String(post.published_at || "").slice(0, 10) +
+          '<span class="feed-meta">✍️ ' + userSpan(post.author, post.author_username, post.author_level) + " · " + String(post.published_at || "").slice(0, 10) +
           " · 💬 " + post.comments +
           ' · <span class="feed-like' + (post.liked ? " on" : "") + '" data-id="' + post.id + '">❤️ <i>' + post.likes + "</i></span>" +
           "</span>" +
@@ -357,8 +372,15 @@ import Sidebar from "../../components/Sidebar.astro";
       $("load-more").addEventListener("click", function () { loadPosts(page, false); });
       loadFlags(function () { loadPosts(1, true); });
 
-      // 信息流内点赞（阻止跳转到详情）
+      // 信息流内点赞 / 用户名跳转（阻止跳转到详情）
       $("feed-list").addEventListener("click", function (e) {
+        var ul = e.target.closest(".user-link");
+        if (ul) {
+          e.preventDefault();
+          e.stopPropagation();
+          location.href = ul.dataset.href;
+          return;
+        }
         var t = e.target.closest(".feed-like");
         if (!t) return;
         e.preventDefault();

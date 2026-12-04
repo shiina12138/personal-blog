@@ -71,35 +71,43 @@ const author = post.data.author ?? DEFAULT_AUTHOR;
 </BaseLayout>
 
 <script>
-  // 照片墙类文章：超过 30 张图时先只显示 15 张，点「加载更多」逐页加载，避免一次加载全部图片
+  // 照片墙类文章（星图相册）：超过 30 张图时按 15 张一页分页浏览，避免一次加载全部图片
   const prose = document.querySelector(".prose");
   if (prose) {
     const imgs = Array.from(prose.querySelectorAll("img"));
     imgs.forEach((img) => (img.loading = "lazy"));
     if (imgs.length > 30) {
       const PAGE = 15;
-      let shown = PAGE;
+      let page = 1;
+      const totalPages = Math.ceil(imgs.length / PAGE);
       // 隐藏以段落为单位的图片块（Markdown 每张图独占一个 <p>）
       const blocks = imgs.map((img) => {
         const p = img.closest("p");
         return p && p.parentElement === prose ? p : img;
       });
-      const update = () => blocks.forEach((b, i) => ((b as HTMLElement).hidden = i >= shown));
-      update();
-      const btn = document.createElement("button");
-      btn.className = "load-more-btn";
-      const label = () => {
-        const left = imgs.length - shown;
-        btn.textContent = left > 0 ? `📷 加载更多照片（还有 ${left} 张）` : "";
+      const nav = document.createElement("nav");
+      nav.className = "gal-pager";
+      const info = document.createElement("span");
+      info.className = "gal-pager-info";
+      const prev = document.createElement("button");
+      prev.className = "gal-pager-btn";
+      prev.textContent = "← 上一页";
+      const next = document.createElement("button");
+      next.className = "gal-pager-btn";
+      next.textContent = "下一页 →";
+      nav.append(prev, info, next);
+      const update = () => {
+        const shown = page * PAGE;
+        blocks.forEach((b, i) => ((b as HTMLElement).hidden = i >= shown));
+        info.textContent = `第 ${page} / ${totalPages} 页 · 共 ${imgs.length} 张照片`;
+        (prev as HTMLButtonElement).disabled = page <= 1;
+        (next as HTMLButtonElement).disabled = page >= totalPages;
+        if (page > 1) prose.scrollIntoView({ behavior: "smooth", block: "start" });
       };
-      label();
-      prose.after(btn);
-      btn.addEventListener("click", () => {
-        shown += PAGE;
-        update();
-        label();
-        if (imgs.length - shown <= 0) btn.remove();
-      });
+      prev.addEventListener("click", () => { if (page > 1) { page--; update(); } });
+      next.addEventListener("click", () => { if (page < totalPages) { page++; update(); } });
+      prose.after(nav);
+      update();
     }
   }
 </script>

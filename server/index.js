@@ -161,6 +161,10 @@ try {
   db.exec("ALTER TABLE users ADD COLUMN gender TEXT DEFAULT '保密'");
   db.exec("ALTER TABLE users ADD COLUMN birthday TEXT");
 } catch (_) { /* 列已存在 */ }
+// users 表补个人主页背景图（空则用默认首页背景）
+try {
+  db.exec("ALTER TABLE users ADD COLUMN profile_bg TEXT");
+} catch (_) { /* 列已存在 */ }
 // 点赞 / 收藏表（联合主键防重复）
 db.exec("CREATE TABLE IF NOT EXISTS likes (user_id INTEGER NOT NULL, post_id INTEGER NOT NULL, created_at TEXT DEFAULT (datetime('now')), PRIMARY KEY (user_id, post_id))");
 db.exec("CREATE TABLE IF NOT EXISTS favorites (user_id INTEGER NOT NULL, post_id INTEGER NOT NULL, created_at TEXT DEFAULT (datetime('now')), PRIMARY KEY (user_id, post_id))");
@@ -227,7 +231,7 @@ const storage = multer.diskStorage({
 });
 const upload = multer({
   storage,
-  limits: { fileSize: MAX_UPLOAD_MB * 1024 * 1024, files: 6 },
+  limits: { fileSize: MAX_UPLOAD_MB * 1024 * 1024, files: 40 },
   fileFilter: (req, file, cb) => {
     const ext = path.extname(file.originalname || "").toLowerCase();
     if (ALLOWED_EXT.has(ext)) cb(null, true);
@@ -302,14 +306,24 @@ async function saveFiles(files) {
 
 // 等级系统（参考 B 站 Lv0-Lv6）：经验 = 发帖×80 + 评论×20
 const LEVELS = [0, 100, 200, 500, 1000, 2000, 4000];
+function lvlOf(posts, comments) {
+  const xp = posts * 80 + comments * 20;
+  let level = 0;
+  for (let i = 0; i < LEVELS.length; i++) if (xp >= LEVELS[i]) level = i;
+  return level;
+}
 function levelInfo(userId) {
   const posts = db.prepare("SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND status = 'published'").get(userId).n;
   const comments = db.prepare("SELECT COUNT(*) AS n FROM comments WHERE user_id = ?").get(userId).n;
   const xp = posts * 80 + comments * 20;
-  let level = 0;
-  for (let i = 0; i < LEVELS.length; i++) if (xp >= LEVELS[i]) level = i;
+  const level = lvlOf(posts, comments);
   return { posts, comments, xp, level, xpCur: LEVELS[level], xpNext: LEVELS[level + 1] ?? null };
 }
+
+// SQL 里带出作者等级所需的两个计数子查询（配合 lvlOf 用）
+const AUTHOR_LVL_SQL = `
+  (SELECT COUNT(*) FROM posts WHERE user_id = u.id AND status = 'published') AS author_posts,
+  (SELECT COUNT(*) FROM comments WHERE user_id = u.id) AS author_comments`;
 
 // ---------- 应用 ----------
 const app = express();
@@ -398,6 +412,87 @@ app.get("/api/profile/stats", requireAuth, (req, res) => {
   res.json(Object.assign({ ok: true }, levelInfo(req.user.id)));
 });
 
+// ---------- 个人主页（公开） ----------
+const DEFAULT_PROFILE_BG = "/images/hero-bg.webp";
+
+app.get("/api/profile/:username", (req, res) => {
+  const u = db.prepare(
+    "SELECT id, username, nickname, avatar, bio, gender, profile_bg, created_at, is_admin FROM users WHERE username = ?"
+  ).get(req.params.username || "");
+  if (!u) return res.status(404).json({ error: "用户不存在" });
+  const info = levelInfo(u.id);
+  // 获赞数：其全部公开帖子收到的点赞总数
+  const likesGot = db.prepare(`
+    SELECT COUNT(*) AS n FROM likes l
+    JOIN posts p ON p.id = l.post_id
+    WHERE p.user_id = ? AND p.status = 'published'`).get(u.id).n;
+  // 收藏数：被别人收藏的总数
+  const favGot = db.prepare(`
+    SELECT COUNT(*) AS n FROM favorites f
+    JOIN posts p ON p.id = f.post_id
+    WHERE p.user_id = ? AND p.status = 'published'`).get(u.id).n;
+  const viewer = getUser(req);
+  const posts = db.prepare(`
+    SELECT p.id, p.title, p.cover, p.category, p.published_at, p.created_at, p.body,
+      (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS likes,
+      (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments
+    FROM posts p WHERE p.user_id = ? AND p.status = 'published'
+    ORDER BY p.published_at DESC LIMIT 30`).all(u.id)
+    .map((p) => Object.assign(p, { excerpt: makeExcerpt(p.body, 70) }));
+  res.json({
+    profile: {
+      username: u.username,
+      nickname: u.nickname,
+      avatar: u.avatar,
+      bio: u.bio || "",
+      gender: u.gender || "保密",
+      joined: (u.created_at || "").slice(0, 10),
+      isAdmin: !!u.is_admin,
+      profile_bg: u.profile_bg || DEFAULT_PROFILE_BG,
+      isSelf: !!(viewer && viewer.id === u.id),
+      posts: info.posts, comments: info.comments, xp: info.xp,
+      level: info.level, xpCur: info.xpCur, xpNext: info.xpNext,
+      likesGot, favGot,
+    },
+    posts,
+  });
+});
+
+// 个人主页背景：multipart 直接传图（≤8MB 图片，成功即更新）或 JSON {url:""} 恢复默认
+const BG_EXT = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif"]);
+const bgUpload = multer({
+  storage: multer.diskStorage({
+    destination: UPLOAD_DIR,
+    filename: (req, file, cb) => {
+      const ext = path.extname(file.originalname || "").toLowerCase();
+      cb(null, "bg" + Date.now().toString(36) + crypto.randomBytes(3).toString("hex") + (BG_EXT.has(ext) ? ext : ".bin"));
+    },
+  }),
+  limits: { fileSize: 8 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    if (BG_EXT.has(ext)) cb(null, true);
+    else cb(new Error("背景仅支持 jpg/png/webp/gif"));
+  },
+});
+
+app.post("/api/profile/bg", requireAuth, bgUpload.single("bg"), async (req, res) => {
+  try {
+    if (req.file) {
+      const urls = await saveFiles([req.file]);
+      db.prepare("UPDATE users SET profile_bg = ? WHERE id = ?").run(urls[0], req.user.id);
+      return res.json({ ok: true, profile_bg: urls[0] });
+    }
+    const url = (req.body?.url ?? "").trim();
+    if (url && !/^(https?:\/\/|\/).+/i.test(url))
+      return res.status(400).json({ error: "背景地址不正确" });
+    db.prepare("UPDATE users SET profile_bg = ? WHERE id = ?").run(url || null, req.user.id);
+    res.json({ ok: true, profile_bg: url || DEFAULT_PROFILE_BG });
+  } catch (e) {
+    res.status(400).json({ error: e.message || "背景设置失败" });
+  }
+});
+
 // 修改密码
 app.post("/api/password", requireAuth, (req, res) => {
   const { oldPassword, newPassword } = req.body || {};
@@ -434,8 +529,10 @@ app.get("/api/posts", (req, res) => {
   let rows = db.prepare(`
     SELECT p.id, p.title, p.cover, p.category, p.created_at, p.published_at, p.body, p.quote_of,
       COALESCE(p.author_override, u.nickname) AS author,
+      u.username AS author_username,
       COALESCE(p.author_override, '') = '' AND u.avatar IS NOT NULL AS has_author_avatar,
       u.avatar AS author_avatar,
+      ${AUTHOR_LVL_SQL},
       (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments,
       (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS likes,
       q.id AS quote_id, q.title AS quote_title, q.body AS quote_body,
@@ -463,9 +560,12 @@ app.get("/api/posts", (req, res) => {
     const out = Object.assign(r, {
       excerpt: excerpt,
       author_avatar: r.has_author_avatar ? r.author_avatar : null,
+      author_level: lvlOf(r.author_posts, r.author_comments),
       liked: likedSet.has(r.id),
       favorited: favSet.has(r.id),
     });
+    delete out.author_posts;
+    delete out.author_comments;
     if (r.quote_id) {
       out.quote_excerpt = makeExcerpt(r.quote_body, 50);
     }
@@ -479,7 +579,9 @@ app.get("/api/posts", (req, res) => {
 app.get("/api/posts/:id", (req, res) => {
   const u = getUser(req);
   const p = db.prepare(`
-    SELECT p.*, COALESCE(p.author_override, u.nickname) AS author, u.avatar AS author_avatar,
+    SELECT p.*, COALESCE(p.author_override, u.nickname) AS author, u.username AS author_username,
+      u.avatar AS author_avatar,
+      ${AUTHOR_LVL_SQL},
       q.title AS quote_title, q.body AS quote_body, q.cover AS quote_cover,
       COALESCE(q.author_override, qu.nickname) AS quote_author
     FROM posts p JOIN users u ON u.id = p.user_id
@@ -490,6 +592,9 @@ app.get("/api/posts/:id", (req, res) => {
   if (p.status !== "published" && (!u || (u.id !== p.user_id && !u.isAdmin)))
     return res.status(403).json({ error: "帖子未通过审核" });
   p.author_avatar = p.author_override ? null : p.author_avatar;
+  p.author_level = lvlOf(p.author_posts, p.author_comments);
+  delete p.author_posts;
+  delete p.author_comments;
   p.likes = db.prepare("SELECT COUNT(*) AS n FROM likes WHERE post_id = ?").get(p.id).n;
   p.favorites = db.prepare("SELECT COUNT(*) AS n FROM favorites WHERE post_id = ?").get(p.id).n;
   p.liked = !!(u && db.prepare("SELECT 1 FROM likes WHERE user_id = ? AND post_id = ?").get(u.id, p.id));
@@ -746,10 +851,19 @@ app.get("/api/mine", requireAuth, (req, res) => {
 
 app.get("/api/posts/:id/comments", (req, res) => {
   const rows = db.prepare(`
-    SELECT c.id, c.body, c.created_at, u.nickname AS author, u.avatar AS author_avatar
+    SELECT c.id, c.body, c.created_at, u.username AS author_username, u.nickname AS author,
+      u.avatar AS author_avatar,
+      (SELECT COUNT(*) FROM posts WHERE user_id = u.id AND status = 'published') AS author_posts,
+      (SELECT COUNT(*) FROM comments WHERE user_id = u.id) AS author_comments
     FROM comments c JOIN users u ON u.id = c.user_id
     WHERE c.post_id = ? ORDER BY c.id ASC`).all(req.params.id);
-  res.json({ comments: rows });
+  res.json({
+    comments: rows.map((r) => ({
+      id: r.id, body: r.body, created_at: r.created_at,
+      author: r.author, author_username: r.author_username, author_avatar: r.author_avatar,
+      author_level: lvlOf(r.author_posts, r.author_comments),
+    })),
+  });
 });
 
 app.post("/api/posts/:id/comments", requireAuth, (req, res) => {
@@ -778,7 +892,7 @@ app.post("/api/review/:id", requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
-app.post("/api/upload", requireAuth, upload.array("files", 6), async (req, res) => {
+app.post("/api/upload", requireAuth, upload.array("files", 40), async (req, res) => {
   try {
     const urls = await saveFiles(req.files);
     res.json({ ok: true, urls });

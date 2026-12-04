@@ -44,6 +44,19 @@ import Sidebar from "../../../components/Sidebar.astro";
         for (var i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) >>> 0;
         return '<span class="avatar avatar-fallback" style="background:hsl(' + (h % 360) + ',55%,42%)">' + escapeHtml(nm.charAt(0).toUpperCase()) + "</span>";
       }
+      // 等级徽章（Lv0-Lv6，配色参考 B 站）
+      function lvBadge(lv) {
+        var colors = ["#9aa0a6", "#6ba06e", "#58a05f", "#4a90d9", "#3f7ae0", "#d8a012", "#d63384"];
+        var c = colors[Math.min(Math.max(lv || 0, 0), 6)];
+        return '<span class="lv-badge" style="background:' + c + '">Lv' + (lv || 0) + "</span>";
+      }
+      // 用户名链接：可跳转个人主页（访客投稿无账号则纯文本）
+      function userLink(name, username, lv) {
+        var n = escapeHtml(name);
+        var b = lvBadge(lv);
+        if (username) return '<a class="user-link" href="/user/?u=' + encodeURIComponent(username) + '">' + n + "</a>" + b;
+        return n + b;
+      }
 
       function renderBody(text) {
         // 轻量渲染：段落 + 图片/音视频附件（支持本站 /media/ 与 COS 直链）
@@ -140,7 +153,7 @@ import Sidebar from "../../../components/Sidebar.astro";
               $("post-detail").innerHTML =
                 '<div class="detail-head">' + avatarHtml(p.author_avatar, p.author) +
                 '<div><h2 class="cp-title">' + escapeHtml(p.title) + (p.category ? '<span class="cat-chip">' + escapeHtml(p.category) + "</span>" : "") + '</h2>' +
-                '<p class="cp-meta">✍️ ' + escapeHtml(p.author) + " · " + String(p.published_at || p.created_at).slice(0, 10) + '</p></div></div>' +
+                '<p class="cp-meta">✍️ ' + userLink(p.author, p.author_username, p.author_level) + " · " + String(p.published_at || p.created_at).slice(0, 10) + '</p></div></div>' +
                 mediaHtml +
                 '<div class="prose cp-body">' + renderBody(p.body) + "</div>" +
                 '<div class="detail-actions">' +
@@ -149,6 +162,8 @@ import Sidebar from "../../../components/Sidebar.astro";
                 '<a class="act-btn" href="/community/new/?quote=' + p.id + '">↪ 引用</a>' +
                 "</div>" +
                 quoteHtml;
+              // 星图相册（>30 图）：照片按 15 张/页分页浏览（对正文渲染出的图片统一处理）
+              paginateDetailPhotos();
               bindActions(p);
               loadComments();
               tryDelBtn();
@@ -157,6 +172,44 @@ import Sidebar from "../../../components/Sidebar.astro";
         .catch(function () {
           $("post-detail").innerHTML = '<p class="upload-hint">网络错误，请刷新重试</p>';
         });
+
+      // 星图相册分页：帖子正文渲染出的图片超过 30 张时按 15 张/页分页
+      function paginateDetailPhotos() {
+        var bodyEl = document.querySelector("#post-detail .cp-body");
+        if (!bodyEl) return;
+        var imgs = Array.prototype.slice.call(bodyEl.querySelectorAll("img"));
+        if (imgs.length <= 30) return;
+        var PAGE = 15, totalPages = Math.ceil(imgs.length / PAGE), ip = 1;
+        // 以段落/figure 为块单位隐藏（图片在正文里各占一个 <p> 或 <figure class="warn-media">）
+        var blocks = imgs.map(function (im) {
+          var w = im.closest("figure") || im.closest("p");
+          return w && w.parentElement === bodyEl ? w : im;
+        });
+        var nav = document.createElement("nav");
+        nav.className = "gal-pager";
+        var info = document.createElement("span");
+        info.className = "gal-pager-info";
+        var prev = document.createElement("button");
+        prev.className = "gal-pager-btn";
+        prev.textContent = "← 上一页";
+        var next = document.createElement("button");
+        next.className = "gal-pager-btn";
+        next.textContent = "下一页 →";
+        nav.appendChild(prev);
+        nav.appendChild(info);
+        nav.appendChild(next);
+        bodyEl.after(nav);
+        var update = function (scroll) {
+          blocks.forEach(function (b, i) { b.hidden = i >= ip * PAGE; });
+          info.textContent = "第 " + ip + " / " + totalPages + " 页 · 共 " + imgs.length + " 张照片";
+          prev.disabled = ip <= 1;
+          next.disabled = ip >= totalPages;
+          if (scroll) bodyEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        };
+        prev.addEventListener("click", function () { if (ip > 1) { ip--; update(true); } });
+        next.addEventListener("click", function () { if (ip < totalPages) { ip++; update(true); } });
+        update(false);
+      }
 
       // 点赞 / 收藏切换
       function bindActions(p) {
@@ -196,7 +249,7 @@ import Sidebar from "../../../components/Sidebar.astro";
             }
             list.innerHTML = d.comments.map(function (c) {
               return '<div class="comment-item"><div class="comment-head">' + avatarHtml(c.author_avatar, c.author) +
-                "<div><strong>" + escapeHtml(c.author) + '</strong>' +
+                "<div><strong>" + userLink(c.author, c.author_username, c.author_level) + '</strong>' +
                 '<span class="cp-meta">' + c.created_at.slice(0, 16).replace("T", " ") + '</span></div></div>' +
                 '<p>' + escapeHtml(c.body) + '</p></div>';
             }).join("");

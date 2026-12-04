@@ -3926,3 +3926,292 @@ a.pager-btn:hover {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
+
+/* ============================================
+   等级徽章 + 用户链接 + 相册分页条 + 个人主页
+   ============================================ */
+
+/* 等级徽章（Lv0-Lv6，背景色由内联 style 指定） */
+.lv-badge {
+  display: inline-block;
+  padding: 0.05em 0.45em;
+  border-radius: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-style: normal;
+  color: #fff;
+  line-height: 1.5;
+  vertical-align: middle;
+  transform: translateY(-1px);
+}
+
+/* 可点击的用户名（跳转个人主页） */
+.user-link {
+  color: var(--lavender, #b8a7e8);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.user-link:hover {
+  color: var(--lavender-bright, #d4c5ff);
+  text-decoration: underline;
+}
+
+/* 相册照片分页条（星图相册 15 张/页） */
+.gal-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin: 1.2rem 0;
+}
+.gal-pager-btn {
+  padding: 0.45rem 1.1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(184, 167, 232, 0.35);
+  background: rgba(184, 167, 232, 0.12);
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: all 0.15s;
+}
+.gal-pager-btn:hover:not(:disabled) {
+  background: rgba(184, 167, 232, 0.28);
+}
+.gal-pager-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.gal-pager-info {
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
+/* ---------- 个人主页（仿B站布局） ---------- */
+.upage {
+  max-width: var(--wrap);
+  margin: 0 auto;
+}
+.up-banner {
+  height: 220px;
+  border-radius: 16px;
+  background-size: cover;
+  background-position: center 42%;
+  position: relative;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.up-banner-actions {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  display: flex;
+  gap: 0.5rem;
+}
+.up-bg-btn {
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  background: rgba(20, 16, 33, 0.62);
+  color: #fff;
+  font-size: 0.82rem;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  transition: background 0.15s;
+}
+.up-bg-btn:hover {
+  background: rgba(20, 16, 33, 0.85);
+}
+.up-banner-msg {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  font-size: 0.82rem;
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  margin: 0;
+}
+.up-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 1.1rem;
+  padding: 1.1rem 0.3rem 0.4rem;
+  flex-wrap: wrap;
+}
+.up-avatar {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 3px solid var(--accent);
+  box-shadow: var(--shadow);
+  margin-top: -42px;
+  background: var(--bg-card-solid);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.up-avatar img,
+.up-avatar .avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.up-head-main {
+  flex: 1;
+  min-width: 240px;
+}
+.up-name-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.up-name-row h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+.up-sub {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.up-bio {
+  margin: 0.3rem 0 0;
+  font-size: 0.9rem;
+  color: var(--text);
+  opacity: 0.85;
+}
+.up-stats {
+  display: flex;
+  gap: 1.3rem;
+}
+.up-stat {
+  text-align: center;
+}
+.up-stat b {
+  display: block;
+  font-size: 1.15rem;
+  color: var(--accent);
+}
+.up-stat i {
+  font-style: normal;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.up-tabs {
+  display: flex;
+  gap: 0.4rem;
+  border-bottom: 1px solid var(--border);
+  margin: 0.9rem 0 1rem;
+}
+.up-tab {
+  padding: 0.5rem 1.1rem;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.up-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.up-post-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 0.9rem;
+}
+.up-post-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  text-decoration: none;
+  color: var(--text);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.up-post-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-hover);
+}
+.up-post-card strong {
+  padding: 0.5rem 0.7rem 0;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+.up-post-card .cat-chip {
+  margin-left: 0.7rem;
+  align-self: flex-start;
+}
+.up-post-card em {
+  font-style: normal;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  padding: 0 0.7rem 0.6rem;
+}
+.up-post-img {
+  display: block;
+  height: 130px;
+  background: var(--bg-soft);
+}
+.up-post-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.up-post-ic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.2rem;
+}
+.up-dl {
+  margin: 0;
+}
+.up-dl > div {
+  display: flex;
+  padding: 0.45rem 0;
+  border-bottom: 1px dashed var(--border);
+}
+.up-dl dt {
+  width: 5.5em;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.up-dl dd {
+  margin: 0;
+}
+.up-xp {
+  margin-top: 1rem;
+}
+.up-xp-line {
+  font-size: 0.88rem;
+  margin: 0.3rem 0;
+}
+.up-xp-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(167, 139, 250, 0.14);
+  overflow: hidden;
+}
+.up-xp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-strong), var(--accent));
+  border-radius: 999px;
+  transition: width 0.4s;
+}
+@media (max-width: 720px) {
+  .up-banner {
+    height: 150px;
+  }
+  .up-stats {
+    width: 100%;
+    justify-content: space-around;
+  }
+}

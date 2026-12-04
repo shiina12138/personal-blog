@@ -49,7 +49,7 @@ import Sidebar from "../../../components/Sidebar.astro";
               </p>
               <p class="field">
                 <label for="np-files">附件上传</label>
-                <small class="field-hint-top">照片 / 视频 / 音频（最多 6 个，单个 ≤25MB）</small>
+                <small class="field-hint-top">照片 / 视频 / 音频（最多 40 个，单个 ≤25MB；超过 30 张照片的相册会化作星图）</small>
                 <input id="np-files" type="file" multiple accept="image/*,video/*,audio/*" />
               </p>
               <div class="upload-preview" id="np-preview" hidden></div>
@@ -132,8 +132,11 @@ import Sidebar from "../../../components/Sidebar.astro";
         }
         me = d.user;
         $("np-editor").hidden = false;
+        var lvColors = ["#9aa0a6", "#6ba06e", "#58a05f", "#4a90d9", "#3f7ae0", "#d8a012", "#d63384"];
+        var lv = Math.min(Math.max(d.user.level || 0, 0), 6);
         $("np-user-chip").innerHTML = avatarHtml(d.user.avatar, d.user.nickname || d.user.username) +
           " <strong>" + escapeHtml(d.user.nickname || d.user.username) + "</strong>" +
+          ' <span class="lv-badge" style="background:' + lvColors[lv] + '">Lv' + lv + "</span>" +
           (d.user.isAdmin ? ' <span class="cat-chip">站长</span>' : "");
         loadQuote();
       });
@@ -173,6 +176,11 @@ import Sidebar from "../../../components/Sidebar.astro";
         if (!$("np-body").value.trim() && files.length === 0) {
           msgEl.classList.remove("ok");
           msgEl.textContent = isMedia ? "请上传照片/音乐/视频，或写点文字" : "请填写内容";
+          return;
+        }
+        if (files.length > 40) {
+          msgEl.classList.remove("ok");
+          msgEl.textContent = "附件最多 40 个，请减少后再提交";
           return;
         }
         msgEl.textContent = "提交中……";

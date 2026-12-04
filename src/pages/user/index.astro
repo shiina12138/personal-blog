@@ -1,0 +1,215 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import Sidebar from "../../components/Sidebar.astro";
+---
+
+<BaseLayout title="个人主页" description="社区成员的个人主页：帖子、等级与回忆">
+  <div class="page-body">
+    <div class="upage" id="upage">
+      <!-- 顶部背景横幅（B站风）：可自定义上传，默认用首页背景 -->
+      <div class="up-banner" id="up-banner">
+        <div class="up-banner-actions" id="up-banner-actions" hidden>
+          <label class="up-bg-btn" for="up-bg-file">🖼️ 更换背景</label>
+          <button type="button" class="up-bg-btn" id="up-bg-reset">恢复默认</button>
+          <input id="up-bg-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden />
+        </div>
+        <p class="up-banner-msg" id="up-bg-msg"></p>
+      </div>
+
+      <div class="up-head">
+        <span class="up-avatar" id="up-avatar"></span>
+        <div class="up-head-main">
+          <div class="up-name-row">
+            <h1 id="up-nick">加载中……</h1>
+            <span id="up-lv"></span>
+            <span class="cat-chip" id="up-admin" hidden>站长</span>
+          </div>
+          <p class="up-sub" id="up-sub"></p>
+          <p class="up-bio" id="up-bio"></p>
+        </div>
+        <div class="up-stats" id="up-stats"></div>
+      </div>
+
+      <nav class="up-tabs">
+        <button class="up-tab active" data-tab="posts">📝 帖子</button>
+        <button class="up-tab" data-tab="about">👤 资料</button>
+      </nav>
+
+      <div class="up-body layout">
+        <div class="layout-main">
+          <section class="side-box" id="tab-posts">
+            <h3><span>📝</span>TA 的回忆</h3>
+            <div id="up-posts" class="up-post-grid"><p class="upload-hint">加载中……</p></div>
+          </section>
+          <section class="side-box" id="tab-about" hidden>
+            <h3><span>👤</span>个人资料</h3>
+            <div id="up-about"></div>
+            <div class="up-xp" id="up-xp"></div>
+          </section>
+        </div>
+        <Sidebar />
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var uname = new URLSearchParams(location.search).get("u") || "";
+      var prof = null;
+
+      function escapeHtml(s) {
+        return String(s || "").replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      function lvBadge(lv) {
+        var colors = ["#9aa0a6", "#6ba06e", "#58a05f", "#4a90d9", "#3f7ae0", "#d8a012", "#d63384"];
+        var c = colors[Math.min(Math.max(lv || 0, 0), 6)];
+        return '<span class="lv-badge" style="background:' + c + '">Lv' + (lv || 0) + "</span>";
+      }
+      function cosThumb(u, w) {
+        if (u && u.indexOf("myqcloud.com") !== -1 && u.indexOf("imageView2") === -1) return u + "?imageView2/2/w/" + w + "/format/webp";
+        return u;
+      }
+
+      if (!uname) {
+        $("up-nick").textContent = "未指定用户";
+        $("up-sub").textContent = "";
+        $("up-posts").innerHTML = '<p class="upload-hint">链接缺少用户名，从社区帖子里点击作者名进入吧～</p>';
+        return;
+      }
+
+      fetch("/api/profile/" + encodeURIComponent(uname))
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          if (!res.ok) {
+            $("up-nick").textContent = res.d.error || "用户不存在";
+            $("up-sub").textContent = "";
+            $("up-posts").innerHTML = '<p class="upload-hint">查无此人～</p>';
+            return;
+          }
+          prof = res.d.profile;
+          var posts = res.d.posts || [];
+          document.title = prof.nickname + " 的个人主页";
+          renderHead();
+          renderPosts(posts);
+          renderAbout();
+        })
+        .catch(function () {
+          $("up-nick").textContent = "加载失败";
+          $("up-posts").innerHTML = '<p class="upload-hint">网络错误，请刷新重试</p>';
+        });
+
+      function renderHead() {
+        $("up-nick").textContent = prof.nickname || prof.username;
+        $("up-lv").innerHTML = lvBadge(prof.level);
+        $("up-admin").hidden = !prof.isAdmin;
+        $("up-sub").textContent = "@" + prof.username + " · " + (prof.gender || "保密") + " · " + (prof.joined || "") + " 加入";
+        $("up-bio").textContent = prof.bio || "（这个人很懒，什么都没留下～）";
+        $("up-avatar").innerHTML = prof.avatar
+          ? '<img src="' + escapeHtml(prof.avatar) + '" alt="" />'
+          : '<span class="avatar avatar-big avatar-fallback" style="background:hsl(' + (prof.username.length * 37 % 360) + ',55%,42%)">' + escapeHtml((prof.nickname || prof.username).charAt(0).toUpperCase()) + "</span>";
+        $("up-banner").style.backgroundImage = "linear-gradient(rgba(20,16,33,0.10), rgba(20,16,33,0.32)), url('" + escapeHtml(prof.profile_bg) + "')";
+        // 统计四项（B站风）
+        var stats = [
+          ["帖子", prof.posts],
+          ["评论", prof.comments],
+          ["获赞", prof.likesGot],
+          ["被收藏", prof.favGot],
+        ];
+        $("up-stats").innerHTML = stats.map(function (s) {
+          return '<div class="up-stat"><b>' + s[1] + "</b><i>" + s[0] + "</i></div>";
+        }).join("");
+        // 本人可换背景
+        if (prof.isSelf) {
+          $("up-banner-actions").hidden = false;
+          bindBg();
+        }
+      }
+
+      function renderPosts(posts) {
+        var box = $("up-posts");
+        if (!posts.length) {
+          box.innerHTML = '<p class="upload-hint">还没有公开的回忆帖子～</p>';
+          return;
+        }
+        box.innerHTML = posts.map(function (p) {
+          var cov = p.cover ? cosThumb(p.cover, 480) : null;
+          var icon = p.cover && /\.(mp4|webm|mov)$/i.test(p.cover) ? "🎬" : p.cover && /\.(mp3|m4a|wav)$/i.test(p.cover) ? "🎵" : "";
+          return '<a class="up-post-card" href="/community/post/?id=' + p.id + '">' +
+            (cov && !icon ? '<span class="up-post-img"><img src="' + escapeHtml(cov) + '" loading="lazy" alt="" /></span>' : '<span class="up-post-img up-post-ic">' + (icon || "📄") + "</span>") +
+            "<strong>" + escapeHtml(p.title) + "</strong>" +
+            '<span class="cat-chip">' + escapeHtml(p.category || "") + "</span>" +
+            '<em>' + String(p.published_at || p.created_at || "").slice(0, 10) + " · ❤️ " + p.likes + " · 💬 " + p.comments + "</em>" +
+            "</a>";
+        }).join("");
+      }
+
+      function renderAbout() {
+        var rows = [
+          ["用户名", escapeHtml(prof.username)],
+          ["昵称", escapeHtml(prof.nickname)],
+          ["性别", escapeHtml(prof.gender)],
+          ["加入时间", escapeHtml(prof.joined || "")],
+        ];
+        $("up-about").innerHTML = '<dl class="up-dl">' + rows.map(function (r) {
+          return "<div><dt>" + r[0] + "</dt><dd>" + (r[1] || "—") + "</dd></div>";
+        }).join("") + "</dl>";
+        var pct = prof.xpNext ? Math.min(100, Math.round(((prof.xp - prof.xpCur) / (prof.xpNext - prof.xpCur)) * 100)) : 100;
+        $("up-xp").innerHTML =
+          '<p class="up-xp-line">' + lvBadge(prof.level) + " 经验 " + prof.xp + (prof.xpNext ? " / " + prof.xpNext : "（满级）") + "</p>" +
+          '<div class="up-xp-bar"><div class="up-xp-fill" style="width:' + pct + '%"></div></div>' +
+          (prof.isSelf ? '<p class="up-xp-line"><a href="/account/">→ 编辑个人资料</a></p>' : "");
+      }
+
+      // ---- 本人更换背景 ----
+      function bindBg() {
+        $("up-bg-file").addEventListener("change", function () {
+          var f = this.files[0];
+          if (!f) return;
+          var msgEl = $("up-bg-msg");
+          msgEl.textContent = "背景上传中……";
+          var doUpload = function (file) {
+            var fd = new FormData();
+            fd.append("bg", file);
+            return fetch("/api/profile/bg", { method: "POST", body: fd });
+          };
+          var run = window.WistCompress
+            ? window.WistCompress.file(f).then(doUpload)
+            : doUpload(f);
+          run.then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+            .then(function (res) {
+              if (!res.ok) { msgEl.textContent = res.d.error || "背景上传失败"; return; }
+              msgEl.textContent = "";
+              $("up-banner").style.backgroundImage = "linear-gradient(rgba(20,16,33,0.10), rgba(20,16,33,0.32)), url('" + escapeHtml(res.d.profile_bg) + "')";
+            })
+            .catch(function () { msgEl.textContent = "背景上传出错，请稍后再试"; });
+          this.value = "";
+        });
+        $("up-bg-reset").addEventListener("click", function () {
+          fetch("/api/profile/bg", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: "" }),
+          }).then(function (r) { return r.json(); }).then(function (d) {
+            if (d.ok) {
+              $("up-bg-msg").textContent = "";
+              $("up-banner").style.backgroundImage = "linear-gradient(rgba(20,16,33,0.10), rgba(20,16,33,0.32)), url('" + d.profile_bg + "')";
+            }
+          });
+        });
+      }
+
+      // ---- 标签页切换 ----
+      document.querySelectorAll(".up-tab").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll(".up-tab").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          $("tab-posts").hidden = btn.dataset.tab !== "posts";
+          $("tab-about").hidden = btn.dataset.tab !== "about";
+        });
+      });
+    })();
+  </script>
+</BaseLayout>

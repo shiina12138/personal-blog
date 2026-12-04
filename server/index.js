@@ -183,7 +183,9 @@ db.exec("CREATE TABLE IF NOT EXISTS banned_ips (ip TEXT PRIMARY KEY, banned_at T
 // 图片预警：站长在审核面板给单张图片加提示（如"涉及裸露或不雅内容"），前台用户点击该图需先确认
 db.exec("CREATE TABLE IF NOT EXISTS image_flags (url TEXT PRIMARY KEY, note TEXT NOT NULL DEFAULT '该图片涉及裸露或不雅内容', created_at TEXT DEFAULT (datetime('now','localtime')))");
 
-const CATEGORIES = ["回忆", "照片", "音乐", "祝福", "闲聊"];
+const CATEGORIES = ["回忆", "照片", "音乐", "视频", "祝福", "闲聊"];
+// 这些分类允许只发媒体：标题留空自动生成、正文可为空（仅附件）
+const MEDIA_CATS = { "照片": "📷 照片分享", "音乐": "🎵 音乐分享", "视频": "🎬 视频分享" };
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
@@ -498,12 +500,18 @@ app.get("/api/posts/:id", (req, res) => {
 });
 
 app.post("/api/posts", requireAuth, (req, res) => {
-  const { title, body, cover, category, quoteOf } = req.body || {};
-  if (!title || title.trim().length < 1 || title.length > 80)
-    return res.status(400).json({ error: "标题需 1-80 字" });
-  if (!body || body.trim().length < 1 || body.length > 20000)
-    return res.status(400).json({ error: "正文需 1-20000 字" });
+  const { cover, category, quoteOf } = req.body || {};
   const cat = CATEGORIES.includes(category) ? category : "闲聊";
+  let t = (req.body?.title || "").trim();
+  let b = (req.body?.body || "").trim();
+  // 媒体分类（照片/音乐/视频）：标题可不填自动生成；正文允许为空（只发媒体）
+  if (!t && MEDIA_CATS[cat]) t = MEDIA_CATS[cat];
+  if (!t || t.length > 80) return res.status(400).json({ error: "标题需 1-80 字" });
+  if (!b || b.length > 20000) {
+    if (!b && MEDIA_CATS[cat]) return res.status(400).json({ error: "请上传照片/音乐/视频附件，或填写一些文字" });
+    return res.status(400).json({ error: "正文需 1-20000 字" });
+  }
+  const title = t, body = b;
   let quoteId = null;
   if (quoteOf) {
     const q = db.prepare("SELECT id FROM posts WHERE id = ? AND status = 'published'").get(parseInt(quoteOf) || 0);

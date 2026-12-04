@@ -25,6 +25,7 @@ import Sidebar from "../../components/Sidebar.astro";
           <button class="cat-tab" data-cat="回忆">🌙 回忆</button>
           <button class="cat-tab" data-cat="照片">📷 照片</button>
           <button class="cat-tab" data-cat="音乐">🎵 音乐</button>
+          <button class="cat-tab" data-cat="视频">🎬 视频</button>
           <button class="cat-tab" data-cat="祝福">💝 祝福</button>
           <button class="cat-tab" data-cat="闲聊">💬 闲聊</button>
         </nav>
@@ -302,7 +303,11 @@ import Sidebar from "../../components/Sidebar.astro";
         var cov = post.cover && post.cover.indexOf("myqcloud.com") !== -1 && post.cover.indexOf("imageView2") === -1
           ? post.cover + "?imageView2/2/w/560/format/webp"
           : post.cover;
-        if (post.cover) {
+        // 视频/音频封面：没有图像可缩，用图标占位（详情页内嵌播放器）
+        var mediaIcon = "";
+        if (post.cover && /\.(mp4|webm|mov)$/i.test(post.cover)) mediaIcon = "🎬";
+        else if (post.cover && /\.(mp3|m4a|wav)$/i.test(post.cover)) mediaIcon = "🎵";
+        if (post.cover && !mediaIcon) {
           if (flags[post.cover]) {
             thumb = '<span class="warn-thumb" data-src="' + escapeHtml(post.cover) + '" data-note="' + escapeHtml(flags[post.cover]) + '">' +
               '<img class="feed-thumb warn-blur" src="' + escapeHtml(cov) + '" loading="lazy" alt="" />' +
@@ -310,6 +315,8 @@ import Sidebar from "../../components/Sidebar.astro";
           } else {
             thumb = '<img class="feed-thumb" src="' + escapeHtml(cov) + '" loading="lazy" alt="" />';
           }
+        } else if (mediaIcon) {
+          thumb = '<span class="feed-thumb feed-media-ic">' + mediaIcon + "</span>";
         }
         var quote = post.quote_id
           ? '<span class="feed-quote">↪ 引用 @' + escapeHtml(post.quote_author) + '：「' + escapeHtml(post.quote_title) + '」</span>'

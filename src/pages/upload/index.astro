@@ -66,17 +66,19 @@ import { SITE_TITLE } from "../../consts";
                   <button type="button" class="cat-tab" data-cat="回忆">🌙 回忆</button>
                   <button type="button" class="cat-tab" data-cat="照片">📷 照片</button>
                   <button type="button" class="cat-tab" data-cat="音乐">🎵 音乐</button>
+                  <button type="button" class="cat-tab" data-cat="视频">🎬 视频</button>
                   <button type="button" class="cat-tab" data-cat="祝福">💝 祝福</button>
                   <button type="button" class="cat-tab active" data-cat="闲聊">💬 闲聊</button>
                 </div>
+                <small id="up-cat-hint" class="field-hint-top"></small>
               </p>
               <p>
-                <label for="m-title">回忆标题 *</label>
-                <input id="m-title" maxlength="80" required placeholder="给这段回忆起个名字" />
+                <label for="m-title" id="m-title-label">回忆标题 *</label>
+                <input id="m-title" maxlength="80" placeholder="给这段回忆起个名字" />
               </p>
               <p>
-                <label for="m-body">回忆内容 *</label>
-                <textarea id="m-body" rows="8" required maxlength="20000" placeholder="写下你的故事……"></textarea>
+                <label for="m-body" id="m-body-label">回忆内容 *</label>
+                <textarea id="m-body" rows="8" maxlength="20000" placeholder="写下你的故事……"></textarea>
               </p>
               <p>
                 <label for="m-files">附件（照片/视频/音频，最多 6 个，单个 ≤25MB）</label>
@@ -100,13 +102,26 @@ import { SITE_TITLE } from "../../consts";
     (function () {
       var $ = function (id) { return document.getElementById(id); };
       var upCat = "闲聊";
+      var MEDIA_CATS = ["照片", "音乐", "视频"];
+      function syncUpCatUI() {
+        var isMedia = MEDIA_CATS.indexOf(upCat) !== -1;
+        $("m-title").placeholder = isMedia ? "可不填，发布时自动生成（如「照片分享」）" : "给这段回忆起个名字";
+        $("m-body").placeholder = isMedia ? "想写点说明就写，也可以只发照片 / 音乐 / 视频" : "写下你的故事……";
+        $("m-title-label").textContent = isMedia ? "回忆标题（可选）" : "回忆标题 *";
+        $("m-body-label").textContent = isMedia ? "回忆内容（可选）" : "回忆内容 *";
+        $("up-cat-hint").textContent = isMedia
+          ? "这一分类可以只发媒体：不用起标题、不用写内容，附件就是帖子本身"
+          : "";
+      }
       document.querySelectorAll("#up-cats .cat-tab").forEach(function (btn) {
         btn.addEventListener("click", function () {
           document.querySelectorAll("#up-cats .cat-tab").forEach(function (b) { b.classList.remove("active"); });
           btn.classList.add("active");
           upCat = btn.dataset.cat;
+          syncUpCatUI();
         });
       });
+      syncUpCatUI();
 
       // 登录状态切换：游客=投稿表单；成员=直接发布
       fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) {
@@ -124,6 +139,14 @@ import { SITE_TITLE } from "../../consts";
         var msgEl = $("member-error");
         msgEl.hidden = true;
         var files = $("m-files").files;
+        var isMedia = MEDIA_CATS.indexOf(upCat) !== -1;
+        if (!$("m-title").value.trim() && !isMedia) {
+          msgEl.textContent = "请填写标题"; msgEl.hidden = false; return;
+        }
+        if (!$("m-body").value.trim() && files.length === 0) {
+          msgEl.textContent = isMedia ? "请上传照片/音乐/视频，或写点文字" : "请填写内容";
+          msgEl.hidden = false; return;
+        }
         var btn = mform.querySelector(".upload-btn");
         btn.disabled = true;
         btn.textContent = "提交中…";

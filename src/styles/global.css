@@ -3879,3 +3879,23 @@ a.pager-btn:hover {
   outline: none;
 }
 .wc-input:focus { border-color: rgba(255, 255, 255, 0.5); }
+
+/* 信息流视频/音频封面占位 */
+.feed-thumb.feed-media-ic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* 信息流视频/音频封面占位 */
+.feed-thumb.feed-media-ic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}

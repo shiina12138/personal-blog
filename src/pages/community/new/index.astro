@@ -33,18 +33,19 @@ import Sidebar from "../../../components/Sidebar.astro";
                   <button type="button" class="cat-tab" data-cat="回忆">🌙 回忆</button>
                   <button type="button" class="cat-tab" data-cat="照片">📷 照片</button>
                   <button type="button" class="cat-tab" data-cat="音乐">🎵 音乐</button>
+                  <button type="button" class="cat-tab" data-cat="视频">🎬 视频</button>
                   <button type="button" class="cat-tab" data-cat="祝福">💝 祝福</button>
                   <button type="button" class="cat-tab active" data-cat="闲聊">💬 闲聊</button>
                 </div>
-                <small>给帖子选个归属，方便同学们按兴趣浏览</small>
+                <small id="np-cat-hint">给帖子选个归属，方便同学们按兴趣浏览</small>
               </p>
               <p class="field">
-                <label for="np-title">标题</label>
-                <input id="np-title" maxlength="80" required placeholder="给这段回忆起个名字" />
+                <label for="np-title" id="np-title-label">标题</label>
+                <input id="np-title" maxlength="80" placeholder="给这段回忆起个名字" />
               </p>
               <p class="field">
-                <label for="np-body">内容</label>
-                <textarea id="np-body" rows="8" required maxlength="20000" placeholder="写下你想分享的回忆……"></textarea>
+                <label for="np-body" id="np-body-label">内容</label>
+                <textarea id="np-body" rows="8" maxlength="20000" placeholder="写下你想分享的回忆……"></textarea>
               </p>
               <p class="field">
                 <label for="np-files">附件上传</label>
@@ -81,13 +82,26 @@ import Sidebar from "../../../components/Sidebar.astro";
       }
 
       var cat = "闲聊";
+      var MEDIA_CATS = ["照片", "音乐", "视频"];
+      function syncCatUI() {
+        var isMedia = MEDIA_CATS.indexOf(cat) !== -1;
+        $("np-title").placeholder = isMedia ? "可不填，发布时自动生成（如「照片分享」）" : "给这段回忆起个名字";
+        $("np-body").placeholder = isMedia ? "想写点说明就写，也可以只发照片 / 音乐 / 视频" : "写下你想分享的回忆……";
+        $("np-title-label").textContent = isMedia ? "标题（可选）" : "标题";
+        $("np-body-label").textContent = isMedia ? "内容（可选）" : "内容";
+        $("np-cat-hint").textContent = isMedia
+          ? "这一分类可以只发媒体：不用起标题、不用写内容，附件就是帖子本身"
+          : "给帖子选个归属，方便同学们按兴趣浏览";
+      }
       document.querySelectorAll("#np-cats .cat-tab").forEach(function (btn) {
         btn.addEventListener("click", function () {
           document.querySelectorAll("#np-cats .cat-tab").forEach(function (b) { b.classList.remove("active"); });
           btn.classList.add("active");
           cat = btn.dataset.cat;
+          syncCatUI();
         });
       });
+      syncCatUI();
 
       // 附件预览
       $("np-files").addEventListener("change", function () {
@@ -151,6 +165,16 @@ import Sidebar from "../../../components/Sidebar.astro";
         e.preventDefault();
         var msgEl = $("np-msg");
         var files = $("np-files").files;
+        var isMedia = MEDIA_CATS.indexOf(cat) !== -1;
+        // 媒体分类（照片/音乐/视频）允许无标题无正文，只需附件；其他分类仍必填
+        if (!$("np-title").value.trim() && !isMedia) {
+          msgEl.classList.remove("ok"); msgEl.textContent = "请填写标题"; return;
+        }
+        if (!$("np-body").value.trim() && files.length === 0) {
+          msgEl.classList.remove("ok");
+          msgEl.textContent = isMedia ? "请上传照片/音乐/视频，或写点文字" : "请填写内容";
+          return;
+        }
         msgEl.textContent = "提交中……";
         msgEl.classList.add("ok");
 

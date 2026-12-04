@@ -3,6 +3,11 @@
    深紫夜空底 + 薰衣草紫点缀 + 楷体手写 Hero
    ============================================ */
 
+/* hidden 属性必须永远生效：防止 .gate-remind{display:flex} 等作者样式覆盖浏览器默认的 [hidden]{display:none} */
+[hidden] {
+  display: none !important;
+}
+
 :root {
   --bg: #141021;
   --bg-soft: #1b1530;

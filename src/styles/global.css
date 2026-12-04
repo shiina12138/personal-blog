@@ -3849,3 +3849,33 @@ a.pager-btn:hover {
 .mark-host:hover .img-mark-btn,
 .warn-media:hover .img-mark-btn { display: block; }
 .act-btn.act-del { border-color: rgba(196, 69, 54, 0.55); color: #e69a90; }
+
+/* 标记文案输入弹窗 */
+.wc-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0.6rem 0 1rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 0.9rem;
+  outline: none;
+}
+.wc-input:focus { border-color: rgba(255, 255, 255, 0.5); }
+
+/* 标记文案输入弹窗 */
+.wc-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0.6rem 0 1rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 0.9rem;
+  outline: none;
+}
+.wc-input:focus { border-color: rgba(255, 255, 255, 0.5); }

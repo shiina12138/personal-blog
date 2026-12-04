@@ -83,13 +83,14 @@ import Sidebar from "../../../components/Sidebar.astro";
         container.querySelectorAll(".rv-flag").forEach(function (btn) {
           btn.addEventListener("click", function () {
             var url = btn.dataset.url;
-            var note = prompt("预警提示文案（用户点击图片时看到的提示）：", flags[url] || DEFAULT_NOTE);
-            if (note === null) return;
-            fetch("/api/review/flag-image", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ action: "flag", url: url, note: note }),
-            }).then(function (r) { return r.json(); }).then(function (d) { if (d.ok) load(); });
+            window.WistViewer.promptNote(function (note) {
+              if (note === null) return;
+              fetch("/api/review/flag-image", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "flag", url: url, note: note }),
+              }).then(function (r) { return r.json(); }).then(function (d) { if (d.ok) load(); });
+            });
           });
         });
         container.querySelectorAll(".rv-unflag").forEach(function (btn) {

@@ -134,6 +134,19 @@ const isActive = (href: string) =>
       </div>
     </div>
 
+    <!-- 站长标记图片：提示文案输入弹窗（不用原生 prompt，避免被内嵌浏览器拦截） -->
+    <div class="warn-confirm" id="mark-prompt" hidden>
+      <div class="wc-card">
+        <p class="wc-icon">⚠️</p>
+        <p class="wc-text">给这张图片加预警提示</p>
+        <input class="wc-input" id="wc-note-input" maxlength="100" placeholder="该图片涉及裸露或不雅内容" />
+        <div class="wc-actions">
+          <button class="btn-pill" id="wc-note-cancel">取消</button>
+          <button class="btn-gradient" id="wc-note-ok">确定标记</button>
+        </div>
+      </div>
+    </div>
+
     <footer class="site-footer">
       <div class="footer-inner">
         <p class="footer-brand" style="margin:0">
@@ -308,6 +321,33 @@ const isActive = (href: string) =>
             document.getElementById("wc-ok").onclick = function () { closeConfirm(); openViewer(opts.src); };
             document.getElementById("wc-cancel").onclick = closeConfirm;
           },
+          // 站长标记图片的文案输入弹窗（cb(note)：null=取消）
+          promptNote: function (cb) {
+            var pd = document.getElementById("mark-prompt");
+            var input = document.getElementById("wc-note-input");
+            var okBtn = document.getElementById("wc-note-ok");
+            var noBtn = document.getElementById("wc-note-cancel");
+            if (!pd || !input) { cb(null); return; }
+            input.value = "";
+            pd.hidden = false;
+            setTimeout(function () { input.focus(); }, 60);
+            function close() {
+              pd.hidden = true;
+              okBtn.onclick = null;
+              noBtn.onclick = null;
+              input.onkeydown = null;
+            }
+            okBtn.onclick = function () {
+              var v = input.value.trim();
+              close();
+              cb(v || "该图片涉及裸露或不雅内容");
+            };
+            noBtn.onclick = function () { close(); cb(null); };
+            input.onkeydown = function (e) {
+              if (e.key === "Enter") okBtn.onclick();
+              if (e.key === "Escape") { close(); cb(null); }
+            };
+          },
         };
 
         document.getElementById("lb-close").addEventListener("click", closeViewer);
@@ -317,7 +357,12 @@ const isActive = (href: string) =>
         // 点背景关闭（点图片本体不关，防止误触）
         wrap.addEventListener("click", function (e) { if (e.target === wrap || e.target === box) closeViewer(); });
         document.addEventListener("keydown", function (e) {
-          if (e.key === "Escape") { closeViewer(); closeConfirm(); }
+          if (e.key === "Escape") {
+            closeViewer();
+            closeConfirm();
+            var mp = document.getElementById("mark-prompt");
+            if (mp) mp.hidden = true;
+          }
         });
         // 滚轮缩放
         wrap.addEventListener("wheel", function (e) {
@@ -466,22 +511,25 @@ const isActive = (href: string) =>
                   delete FLAGS[canon(src)];
                   unwrapWarn(host);
                   refresh();
-                });
+                })
+                .catch(function () { alert("网络错误，请稍后再试"); });
             } else {
-              var note = prompt("预警提示文案（用户点击图片时看到的提示）：", DEFAULT_NOTE);
-              if (note === null) return;
-              fetch("/api/review/flag-image", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "flag", url: src, note: note }),
-              })
-                .then(function (r) { return r.json(); })
-                .then(function (d) {
-                  if (!d.ok) { alert(d.error || "操作失败"); return; }
-                  FLAGS[canon(src)] = d.note || DEFAULT_NOTE;
-                  wrapWarn(host, img, src, FLAGS[canon(src)]);
-                  refresh();
-                });
+              window.WistViewer.promptNote(function (note) {
+                if (note === null) return;
+                fetch("/api/review/flag-image", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "flag", url: src, note: note }),
+                })
+                  .then(function (r) { return r.json(); })
+                  .then(function (d) {
+                    if (!d.ok) { alert(d.error || "操作失败"); return; }
+                    FLAGS[canon(src)] = d.note || DEFAULT_NOTE;
+                    wrapWarn(host, img, src, FLAGS[canon(src)]);
+                    refresh();
+                  })
+                  .catch(function () { alert("网络错误，请稍后再试"); });
+              });
             }
           });
           host.appendChild(btn);

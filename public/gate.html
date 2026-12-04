@@ -64,6 +64,9 @@
   .msg { min-height: 1.4rem; margin-top: 1rem; font-size: 0.88rem; color: #f87171; }
   .msg.ok { color: #86efac; }
   .hint { margin-top: 1.2rem; color: #6b6287; font-size: 0.78rem; line-height: 1.6; }
+  .hint.contact { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid rgba(167, 139, 250, 0.18); color: #9d94b8; }
+  .hint.contact a { color: #a78bfa; text-decoration: none; }
+  .hint.contact a:hover { text-decoration: underline; }
   .hidden { display: none; }
   .ban-title { font-size: 1.6rem; }
 </style>
@@ -80,6 +83,11 @@
     <p class="msg" id="msg"></p>
     <p class="hint" id="fails-hint" hidden></p>
     <p class="hint">邀请码每天更换 · 向站长或已认证的成员获取<br />连续输错 7 次将限制本次 IP 访问</p>
+    <p class="hint contact">📮 没有邀请码？联系站长获取：<br />
+      <a href="mailto:3122099612@qq.com">3122099612@qq.com</a>
+      &nbsp;/&nbsp;
+      <a href="mailto:shiiroi784@gmail.com">shiiroi784@gmail.com</a>
+    </p>
   </div>
   <script>
     (function () {

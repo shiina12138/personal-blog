@@ -40,7 +40,8 @@ function todayStr() {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
 function gateToken() {
-  return crypto.createHmac("sha256", GATE_SECRET).update(todayStr()).digest("hex");
+  // 过门禁一次后长期有效（Cookie 保存一年），不再按日期轮换——门禁只拦"首次访问且没有邀请码"的人
+  return crypto.createHmac("sha256", GATE_SECRET).update("gate-pass-v1").digest("hex");
 }
 function genCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
@@ -560,7 +561,7 @@ app.post("/api/gate/verify", (req, res) => {
   const row = db.prepare("SELECT user_id FROM invite_codes WHERE code = ? AND status = 'approved'").get(code);
   if (row) {
     db.prepare("DELETE FROM gate_fails WHERE ip = ?").run(ip);
-    res.setHeader("Set-Cookie", `gate_token=${gateToken()}; HttpOnly; Path=/; Max-Age=86400; SameSite=Lax`);
+    res.setHeader("Set-Cookie", `gate_token=${gateToken()}; HttpOnly; Path=/; Max-Age=31536000; SameSite=Lax`);
     return res.json({ ok: true });
   }
   const cur = db.prepare("SELECT count FROM gate_fails WHERE ip = ?").get(ip);

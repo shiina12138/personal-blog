@@ -2077,6 +2077,33 @@ a.pager-btn:hover {
   opacity: 1;
 }
 
+/* 返回顶部按钮（fab 上方，下滑超过一屏出现） */
+.back-top {
+  position: fixed;
+  right: 1.85rem;
+  bottom: 8.6rem;
+  z-index: 40;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-card-solid);
+  color: var(--accent);
+  font-size: 1.1rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.8;
+  box-shadow: var(--shadow);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.back-top:hover {
+  opacity: 1;
+  transform: translateY(-2px);
+}
+
 /* ---------- 页脚 ---------- */
 
 .site-footer {

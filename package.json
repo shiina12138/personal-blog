@@ -5,7 +5,7 @@
   "description": "个人博客社区：单人发文，访客浏览与评论（Astro + Decap CMS + Netlify + Giscus）",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "node scripts/fetch-community-gallery.mjs && astro build",
     "preview": "astro preview",
     "astro": "astro"
   },

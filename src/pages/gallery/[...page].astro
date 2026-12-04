@@ -4,28 +4,62 @@ import type { GetStaticPaths } from "astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import Sidebar from "../../components/Sidebar.astro";
 import { img, extractImages } from "../../lib/images";
+import communityData from "../../data/community-gallery.json";
 
 export const getStaticPaths = (async ({ paginate }) => {
   const posts = (await getCollection("blog")).sort(
     (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
   );
 
-  // 每篇文章聚合为一个相册：封面 + 全部插图（去重）
-  const albums = posts.map((p) => {
+  // ---------- 社区帖子相册（构建前由 fetch-community-gallery.mjs 拉取） ----------
+  type CommPost = { id: number; title: string; cover: string | null; body: string; category: string; published_at: string };
+  const comm = (communityData as { posts: CommPost[]; flags?: string[] }) ?? { posts: [], flags: [] };
+  const flagged = new Set<string>(comm.flags || []);
+  // 社区正文是纯文本，附件 URL 直接内嵌其中
+  const IMG_RE = /https?:\/\/[^\s"'<>()\\]+?\.(?:jpe?g|png|webp|gif)(?:\?[^\s"'<>()\\]*)?/gi;
+  const communityImages = (body: string): string[] => body.match(IMG_RE) || [];
+
+  const communityAlbums = (comm.posts || []).map((p) => ({
+    postId: "c" + p.id,
+    title: p.title,
+    date: new Date((p.published_at || "").replace(" ", "T") || "1970-01-01T00:00:00Z"),
+    href: `/community/post/?id=${p.id}`,
+    isCommunity: true,
+    urls: [p.cover, ...communityImages(p.body || "")].filter(
+      (u): u is string => Boolean(u) && !flagged.has(u)
+    ),
+  }));
+
+  // ---------- 博客文章相册（原有逻辑） ----------
+  const blogAlbums = posts.map((p) => {
     const urls = [p.data.cover, ...extractImages(p.body)].filter(
       (u): u is string => Boolean(u)
     );
-    const unique = [...new Set(urls)];
     return {
       postId: p.id,
       title: p.data.title,
       date: p.data.date,
-      cover: unique[0] as string | undefined,
-      count: unique.length,
+      href: `/blog/${p.id}/`,
+      isCommunity: false,
+      urls,
     };
   });
 
-  // 没有任何照片的文章不进入相册墙
+  // ---------- 合并（按时间倒序）+ 全局图片去重：同一张图只出现在最早发布的相册 ----------
+  const all = [...blogAlbums, ...communityAlbums].sort(
+    (a, b) => b.date.valueOf() - a.date.valueOf()
+  );
+  const seen = new Set<string>();
+  const albums = all.map((a) => {
+    const urls = [...new Set(a.urls)].filter((u) => {
+      if (seen.has(u)) return false;
+      seen.add(u);
+      return true;
+    });
+    return { ...a, cover: urls[0] as string | undefined, count: urls.length };
+  });
+
+  // 没有任何照片的相册不进入相册墙
   const withPhotos = albums.filter((a) => a.count > 0);
 
   const bigAlbums = withPhotos.filter((a) => a.count > 30);
@@ -40,6 +74,15 @@ export const getStaticPaths = (async ({ paginate }) => {
 
 const { page } = Astro.props;
 const { bigAlbums, totalPhotos, albumCount } = Astro.props;
+
+// COS 直链缩略：社区附件是完整 COS URL，附加 imageView2 参数缩小，博客相对路径走 img()
+function thumb(u: string | undefined, w: number): string | undefined {
+  if (!u) return u;
+  if (/myqcloud\.com/.test(u) && !u.includes("?")) {
+    return `${u}?imageView2/2/w/${w}/format/webp`;
+  }
+  return img(u, w);
+}
 
 // 星星初始位置：网格槽位 + 基于标题的伪随机抖动（构建时确定，刷新不跳）
 function hash(str: string): number {
@@ -84,7 +127,7 @@ const starPos = bigAlbums.map((a, i) => {
                 {bigAlbums.map((a, i) => (
                   <a
                     class="star"
-                    href={`/blog/${a.postId}/`}
+                    href={a.href}
                     title={a.title}
                     data-flip={starPos[i].y < 38 ? "1" : undefined}
                     style={`--x:${starPos[i].x}%;--y:${starPos[i].y}%;--tw:${(hash(a.postId) % 20) / 10 + 1.8}s;--td:-${(hash(a.title) % 30) / 10}s;`}
@@ -92,7 +135,7 @@ const starPos = bigAlbums.map((a, i) => {
                     <span class="star-core" />
                     <span class="star-card">
                       <span class="star-card-img">
-                        <img data-src={img(a.cover, 320)} alt={a.title} />
+                        <img data-src={thumb(a.cover, 320)} alt={a.title} />
                       </span>
                       <strong>{a.title}</strong>
                       <em>{a.count} 张照片 · 点击进入</em>
@@ -110,11 +153,11 @@ const starPos = bigAlbums.map((a, i) => {
               {page.data.map((item) => (
                 <a
                   class="gallery-item"
-                  href={`/blog/${item.postId}/`}
+                  href={item.href}
                   title={item.title}
                 >
                   {item.cover ? (
-                    <img src={img(item.cover, 480)} alt={item.title} loading="lazy" decoding="async" />
+                    <img src={thumb(item.cover, 480)} alt={item.title} loading="lazy" decoding="async" />
                   ) : (
                     <span class="gallery-placeholder">📷</span>
                   )}

@@ -195,7 +195,11 @@ const isActive = (href: string) =>
         }
         ["gr-close", "gr-login", "gr-register"].forEach(function (id) {
           var el = document.getElementById(id);
-          if (el) el.addEventListener("click", markSeen);
+          if (el) el.addEventListener("click", function () {
+            markSeen();
+            // 无论是否发生页面跳转（同页锚点不刷新），都先把弹窗关掉
+            modal.hidden = true;
+          });
         });
         fetch("/api/gate/status").then(function (r) { return r.json(); }).then(function (s) {
           if (!s.passed || seen()) return;

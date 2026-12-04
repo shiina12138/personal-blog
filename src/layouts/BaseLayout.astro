@@ -359,6 +359,7 @@ const isActive = (href: string) =>
 
         // 全局点击委托：预警遮罩 → 确认弹窗；普通图片 → 灯箱
         document.addEventListener("click", function (e) {
+          if (e.defaultPrevented) return;
           var warn = e.target.closest(".warn-cover, .warn-thumb-cover");
           if (warn) {
             e.preventDefault();
@@ -372,12 +373,160 @@ const isActive = (href: string) =>
             }
             return;
           }
-          var im = e.target.closest(".cp-body img, img[data-zoomable]");
+          // 相册墙封面 / 星图卡片封面：点图全屏查看，点标题进相册
+          var gal = e.target.closest(".gallery-item > img, .star-card img");
+          if (gal && gal.getAttribute("src")) {
+            e.preventDefault();
+            window.WistViewer.open(new URL(gal.getAttribute("src"), location.origin).href);
+            return;
+          }
+          var im = e.target.closest(".cp-body img, .prose img, .article-cover, img[data-zoomable]");
           if (im && im.getAttribute("src")) {
             e.preventDefault();
-            window.WistViewer.open(im.getAttribute("src"));
+            window.WistViewer.open(new URL(im.getAttribute("src"), location.origin).href);
           }
         });
+      })();
+    </script>
+
+    <script is:inline>
+      // 运行时图片增强：静态页（文章/相册墙/星图）的预警遮罩 + 站长单图标记按钮
+      // 帖子详情页是 JS 动态渲染的，由 MutationObserver 兜底补跑
+      (function () {
+        var DEFAULT_NOTE = "该图片涉及裸露或不雅内容";
+        var FLAGS = {}; // canon(url) -> note
+        var PIC_SEL = ".prose img, .article-cover, .gallery-item > img, .star-card img";
+        var IS_ADMIN = false;
+
+        function esc(s) {
+          return String(s || "").replace(/[&<>"']/g, function (c) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+          });
+        }
+        function canon(u) {
+          try { var x = new URL(u, location.origin); return x.origin + x.pathname; } catch (e) { return String(u || ""); }
+        }
+        function abs(u) {
+          try { return new URL(u, location.origin).href; } catch (e) { return u; }
+        }
+        function wrapHost(img) {
+          var host = img.closest(".mark-host");
+          if (host) return host;
+          host = document.createElement("span");
+          host.className = "mark-host";
+          img.parentNode.insertBefore(host, img);
+          host.appendChild(img);
+          return host;
+        }
+        function wrapWarn(host, img, src, note) {
+          if (img.closest(".warn-media")) return;
+          var fig = document.createElement("figure");
+          fig.className = "warn-media";
+          fig.setAttribute("data-src", src);
+          fig.setAttribute("data-note", note);
+          img.classList.add("warn-blur");
+          fig.appendChild(img);
+          var cap = document.createElement("figcaption");
+          cap.className = "warn-cover";
+          cap.innerHTML = '<span class="warn-emoji">⚠️</span><b>' + esc(note) + '</b><i>点击确认查看</i>';
+          fig.appendChild(cap);
+          host.appendChild(fig);
+        }
+        function unwrapWarn(host) {
+          var fig = host.classList.contains("warn-media") ? host : host.querySelector(".warn-media");
+          if (!fig) return;
+          var img = fig.querySelector("img");
+          if (img) {
+            img.classList.remove("warn-blur");
+            fig.parentNode.insertBefore(img, fig);
+          }
+          fig.remove();
+        }
+        function addMarkBtn(host, img) {
+          if (host.querySelector(".img-mark-btn")) return;
+          var src = abs(img.getAttribute("src") || "");
+          if (!src || !/^(https?:|\/)/i.test(src)) return;
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "img-mark-btn";
+          btn.title = "站长：给这张图片加 / 取消预警提示";
+          function refresh() { btn.textContent = FLAGS[canon(src)] ? "取消标记" : "⚠️ 标记"; }
+          btn.addEventListener("click", function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (FLAGS[canon(src)]) {
+              fetch("/api/review/flag-image", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "unflag", url: src }),
+              })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                  if (!d.ok) { alert(d.error || "操作失败"); return; }
+                  delete FLAGS[canon(src)];
+                  unwrapWarn(host);
+                  refresh();
+                });
+            } else {
+              var note = prompt("预警提示文案（用户点击图片时看到的提示）：", DEFAULT_NOTE);
+              if (note === null) return;
+              fetch("/api/review/flag-image", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "flag", url: src, note: note }),
+              })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                  if (!d.ok) { alert(d.error || "操作失败"); return; }
+                  FLAGS[canon(src)] = d.note || DEFAULT_NOTE;
+                  wrapWarn(host, img, src, FLAGS[canon(src)]);
+                  refresh();
+                });
+            }
+          });
+          host.appendChild(btn);
+          refresh();
+        }
+        function enhance() {
+          // 1) 已标记图片套模糊遮罩
+          document.querySelectorAll(PIC_SEL).forEach(function (img) {
+            if (img.closest(".warn-media")) return;
+            var src = img.getAttribute("src");
+            if (!src) return;
+            var note = FLAGS[canon(src)];
+            if (!note) return;
+            wrapWarn(wrapHost(img), img, abs(src), note);
+          });
+          // 2) 站长：给每张图片注入标记按钮（详情页渲染的 warn-media 里也注入）
+          if (IS_ADMIN) {
+            document.querySelectorAll(PIC_SEL).forEach(function (img) {
+              if (!img.getAttribute("src")) return;
+              var host = img.closest(".warn-media") || wrapHost(img);
+              addMarkBtn(host, img);
+            });
+          }
+        }
+
+        fetch("/api/image-flags")
+          .then(function (r) { return r.json(); })
+          .then(function (d) { (d.flags || []).forEach(function (f) { FLAGS[canon(f.url)] = f.note; }); })
+          .catch(function () {})
+          .then(function () {
+            enhance();
+            fetch("/api/me")
+              .then(function (r) { return r.json(); })
+              .then(function (d) {
+                IS_ADMIN = !!(d.user && d.user.isAdmin);
+                if (IS_ADMIN) enhance();
+              })
+              .catch(function () {});
+            // 动态渲染页面（帖子详情/信息流缩略图）图片后到：DOM 变更后补跑
+            var t = null;
+            new MutationObserver(function () {
+              clearTimeout(t);
+              t = setTimeout(enhance, 250);
+            }).observe(document.body, { childList: true, subtree: true });
+          });
       })();
     </script>
   </body>

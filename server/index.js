@@ -489,6 +489,23 @@ app.post("/api/posts/:id/favorite", requireAuth, (req, res) => {
   res.json({ ok: true, favorited: !has, favorites });
 });
 
+// 删除帖子（作者本人或站长；任意审核状态均可删）
+// 级联清理点赞/收藏/评论，引用本帖的帖子解除引用
+app.delete("/api/posts/:id", requireAuth, (req, res) => {
+  const p = db.prepare("SELECT * FROM posts WHERE id = ?").get(req.params.id);
+  if (!p) return res.status(404).json({ error: "帖子不存在" });
+  if (p.user_id !== req.user.id && !req.user.isAdmin)
+    return res.status(403).json({ error: "只能删除自己的帖子" });
+  db.transaction(() => {
+    db.prepare("DELETE FROM likes WHERE post_id = ?").run(p.id);
+    db.prepare("DELETE FROM favorites WHERE post_id = ?").run(p.id);
+    db.prepare("DELETE FROM comments WHERE post_id = ?").run(p.id);
+    db.prepare("UPDATE posts SET quote_of = NULL WHERE quote_of = ?").run(p.id);
+    db.prepare("DELETE FROM posts WHERE id = ?").run(p.id);
+  })();
+  res.json({ ok: true });
+});
+
 // 我的收藏列表
 app.get("/api/favorites", requireAuth, (req, res) => {
   const rows = db.prepare(`

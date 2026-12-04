@@ -3824,3 +3824,28 @@ a.pager-btn:hover {
 }
 .rv-thumb .upload-btn { display: block; margin-top: 0.3rem; font-size: 0.72rem; padding: 0.18rem 0.5rem; width: 100%; }
 .rv-thumb .rv-flag { background: rgba(196, 69, 54, 0.18); border-color: rgba(196, 69, 54, 0.5); }
+
+/* ===== 站长单图标记按钮（悬浮显示）与删除按钮 ===== */
+.mark-host {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+.mark-host img { display: block; max-width: 100%; }
+.img-mark-btn {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  z-index: 6;
+  display: none;
+  font-size: 0.72rem;
+  padding: 0.15rem 0.55rem;
+  background: rgba(12, 8, 26, 0.78);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.mark-host:hover .img-mark-btn,
+.warn-media:hover .img-mark-btn { display: block; }
+.act-btn.act-del { border-color: rgba(196, 69, 54, 0.55); color: #e69a90; }

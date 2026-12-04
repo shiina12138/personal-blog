@@ -76,11 +76,36 @@ import Sidebar from "../../../components/Sidebar.astro";
 
       if (!postId) { $("post-detail").innerHTML = '<p class="upload-hint">缺少帖子 ID</p>'; }
 
+      var curPost = null;
+      // 作者本人或站长可见"删除"按钮（两路异步都就位后再挂）
+      function tryDelBtn() {
+        if (!curPost || !user) return;
+        if (user.id !== curPost.user_id && !user.isAdmin) return;
+        var box = document.querySelector("#post-detail .detail-actions");
+        if (!box || document.getElementById("act-del")) return;
+        var btn = document.createElement("button");
+        btn.className = "act-btn act-del";
+        btn.id = "act-del";
+        btn.innerHTML = "🗑️ 删除";
+        btn.addEventListener("click", function () {
+          if (!confirm("确定删除这篇帖子吗？删除后无法恢复，相关点赞、收藏、评论会一并清除。")) return;
+          btn.disabled = true;
+          fetch("/api/posts/" + curPost.id, { method: "DELETE" })
+            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+            .then(function (res) {
+              if (res.ok) location.href = "/community/mine/";
+              else { btn.disabled = false; alert(res.d.error || "删除失败"); }
+            }).catch(function () { btn.disabled = false; });
+        });
+        box.appendChild(btn);
+      }
+
       fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) {
         user = d.user;
         if (!user) {
           $("comment-box").innerHTML = '<p class="upload-hint">💭 <a href="/community/">登录后</a>才能发表评论</p>';
         }
+        tryDelBtn();
       });
 
       // 先拿图片预警清单，再加载帖子（渲染时才知道哪张图要遮罩）
@@ -97,6 +122,7 @@ import Sidebar from "../../../components/Sidebar.astro";
                 return;
               }
               var p = res.d.post;
+              curPost = p;
               document.title = p.title + " · 回忆详情";
               var mediaHtml = "";
               (p.attachments || []).forEach(function (u) {
@@ -125,6 +151,7 @@ import Sidebar from "../../../components/Sidebar.astro";
                 quoteHtml;
               bindActions(p);
               loadComments();
+              tryDelBtn();
             });
         })
         .catch(function () {

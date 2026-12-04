@@ -286,11 +286,27 @@ import Sidebar from "../../components/Sidebar.astro";
 
       // ---- 帖子信息流（行式布局） ----
       var page = 1, loading = false;
+      // 站长标记过的图片：封面缩略图模糊 + 点击先确认
+      var flags = {};
+      function loadFlags(cb) {
+        fetch("/api/image-flags")
+          .then(function (r) { return r.json(); })
+          .then(function (d) { (d.flags || []).forEach(function (f) { flags[f.url] = f.note; }); })
+          .catch(function () {})
+          .then(cb);
+      }
       function row(post) {
         var av = avatarHtml(post.author_avatar, post.author, false);
-        var thumb = post.cover
-          ? '<img class="feed-thumb" src="' + escapeHtml(post.cover) + '" loading="lazy" alt="" />'
-          : "";
+        var thumb = "";
+        if (post.cover) {
+          if (flags[post.cover]) {
+            thumb = '<span class="warn-thumb" data-src="' + escapeHtml(post.cover) + '" data-note="' + escapeHtml(flags[post.cover]) + '">' +
+              '<img class="feed-thumb warn-blur" src="' + escapeHtml(post.cover) + '" loading="lazy" alt="" />' +
+              '<span class="warn-thumb-cover">⚠️</span></span>';
+          } else {
+            thumb = '<img class="feed-thumb" src="' + escapeHtml(post.cover) + '" loading="lazy" alt="" />';
+          }
+        }
         var quote = post.quote_id
           ? '<span class="feed-quote">↪ 引用 @' + escapeHtml(post.quote_author) + '：「' + escapeHtml(post.quote_title) + '」</span>'
           : "";
@@ -328,7 +344,7 @@ import Sidebar from "../../components/Sidebar.astro";
           }).catch(function () { loading = false; });
       }
       $("load-more").addEventListener("click", function () { loadPosts(page, false); });
-      loadPosts(1, true);
+      loadFlags(function () { loadPosts(1, true); });
 
       // 信息流内点赞（阻止跳转到详情）
       $("feed-list").addEventListener("click", function (e) {

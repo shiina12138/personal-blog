@@ -19,14 +19,15 @@ const cosClient = process.env.COS_SECRET_ID
   : null;
 const COS_PUBLIC_BASE = `https://${COS_BUCKET}.cos.${COS_REGION}.myqcloud.com`;
 
-const db = new Database("/home/ubuntu/wisteria-api/data.db");
+const DB_PATH = process.env.DB_PATH || "/home/ubuntu/wisteria-api/data.db";
+const db = new Database(DB_PATH);
 db.pragma("journal_mode = WAL");
 
 // ---------- 访问门禁（邀请码） ----------
 // 站点由 Nginx auth_request 调 /api/gate/check 守门；
 // 邀请码 8 位（大小写字母+数字），每天自动随机更换；
 // 验码错误 7 次 → 封禁来源 IP。
-const GATE_SECRET_FILE = "/home/ubuntu/wisteria-api/gate_secret.txt";
+const GATE_SECRET_FILE = process.env.GATE_SECRET_FILE || "/home/ubuntu/wisteria-api/gate_secret.txt";
 let GATE_SECRET = "";
 try {
   GATE_SECRET = fs.readFileSync(GATE_SECRET_FILE, "utf8").trim();
@@ -169,6 +170,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS invite_codes (
 )`);
 db.exec("CREATE TABLE IF NOT EXISTS gate_fails (ip TEXT PRIMARY KEY, count INTEGER DEFAULT 0, last_at TEXT DEFAULT (datetime('now','localtime')))");
 db.exec("CREATE TABLE IF NOT EXISTS banned_ips (ip TEXT PRIMARY KEY, banned_at TEXT DEFAULT (datetime('now','localtime')))");
+// 图片预警：站长在审核面板给单张图片加提示（如"涉及裸露或不雅内容"），前台用户点击该图需先确认
+db.exec("CREATE TABLE IF NOT EXISTS image_flags (url TEXT PRIMARY KEY, note TEXT NOT NULL DEFAULT '该图片涉及裸露或不雅内容', created_at TEXT DEFAULT (datetime('now','localtime')))");
 
 const CATEGORIES = ["回忆", "照片", "音乐", "祝福", "闲聊"];
 
@@ -634,6 +637,31 @@ app.post("/api/review/unban", requireAdmin, (req, res) => {
   db.prepare("DELETE FROM banned_ips WHERE ip = ?").run(ip);
   db.prepare("DELETE FROM gate_fails WHERE ip = ?").run(ip);
   res.json({ ok: true });
+});
+
+// 公开：被预警的图片列表（前台渲染遮罩/确认弹窗用）
+app.get("/api/image-flags", (req, res) => {
+  const rows = db.prepare("SELECT url, note, created_at FROM image_flags ORDER BY created_at DESC").all();
+  res.json({ flags: rows });
+});
+
+// 站长：给单张图片加 / 取消预警提示
+app.post("/api/review/flag-image", requireAdmin, (req, res) => {
+  const action = req.body?.action || "flag";
+  const url = (req.body?.url || "").trim();
+  if (!url || url.length > 500) return res.status(400).json({ error: "缺少图片地址" });
+  if (action === "flag") {
+    const note = ((req.body?.note || "").trim() || "该图片涉及裸露或不雅内容").slice(0, 100);
+    db.prepare(
+      "INSERT INTO image_flags (url, note) VALUES (?, ?) ON CONFLICT(url) DO UPDATE SET note = excluded.note"
+    ).run(url, note);
+    return res.json({ ok: true, flagged: true, note });
+  }
+  if (action === "unflag") {
+    db.prepare("DELETE FROM image_flags WHERE url = ?").run(url);
+    return res.json({ ok: true, flagged: false });
+  }
+  res.status(400).json({ error: "无效操作" });
 });
 
 app.get("/api/mine", requireAuth, (req, res) => {

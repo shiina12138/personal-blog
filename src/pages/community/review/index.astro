@@ -23,6 +23,12 @@ import Sidebar from "../../../components/Sidebar.astro";
         </section>
 
         <section class="side-box">
+          <h3 class="card-title"><span>⚠️</span>图片预警管理</h3>
+          <p class="upload-hint">给单张图片加提示后，前台用户点击该图会先弹窗确认（如：涉及裸露或不雅内容）</p>
+          <div id="flag-list"><p class="upload-hint">加载中……</p></div>
+        </section>
+
+        <section class="side-box">
           <h3 class="card-title"><span>🎫</span>邀请码申请</h3>
           <div id="invite-list"><p class="upload-hint">加载中……</p></div>
         </section>
@@ -49,6 +55,73 @@ import Sidebar from "../../../components/Sidebar.astro";
         return '<div class="cp-body">' + urls.map(function (u) {
           return '<a href="' + escapeHtml(u) + '" target="_blank" rel="noopener">' + escapeHtml(u.split("/").pop()) + "</a>";
         }).join(" · ") + "</div>";
+      }
+
+      // ---- 图片预警（站长给单张图片加提示，前台点击需确认） ----
+      var DEFAULT_NOTE = "该图片涉及裸露或不雅内容";
+      var flags = {};   // url -> note
+      var IMG_RE = /!\[[^\]]*\]\((https?:\/\/[^)\s]+|\/media\/[^)\s]+)\)/g;
+      function extractImages(body) {
+        var out = [], m, re = new RegExp(IMG_RE.source, "g");
+        while ((m = re.exec(String(body || ""))) !== null) out.push(m[1]);
+        return out;
+      }
+      function isPic(u) { return !/\.(mp4|webm|mov|mp3|m4a|wav)$/i.test(u); }
+      function thumbHtml(u) {
+        var f = flags[u];
+        return '<div class="rv-thumb">' +
+          '<img data-zoomable src="' + escapeHtml(u) + '" loading="lazy" alt="附件" />' +
+          (f ? '<span class="rv-flag-badge">⚠️ 已标记</span>' : "") +
+          '<button class="upload-btn ' + (f ? "rv-unflag" : "rv-flag") + '" data-url="' + escapeHtml(u) + '">' +
+          (f ? "取消标记" : "⚠️ 标记") + "</button></div>";
+      }
+      function thumbsHtml(urls) {
+        var pics = (urls || []).filter(isPic);
+        return pics.length ? '<div class="rv-thumbs">' + pics.map(thumbHtml).join("") + "</div>" : "";
+      }
+      function bindFlagButtons(container) {
+        container.querySelectorAll(".rv-flag").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var url = btn.dataset.url;
+            var note = prompt("预警提示文案（用户点击图片时看到的提示）：", flags[url] || DEFAULT_NOTE);
+            if (note === null) return;
+            fetch("/api/review/flag-image", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "flag", url: url, note: note }),
+            }).then(function (r) { return r.json(); }).then(function (d) { if (d.ok) load(); });
+          });
+        });
+        container.querySelectorAll(".rv-unflag").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            fetch("/api/review/flag-image", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "unflag", url: btn.dataset.url }),
+            }).then(function (r) { return r.json(); }).then(function (d) { if (d.ok) load(); });
+          });
+        });
+      }
+      function loadFlags(cb) {
+        fetch("/api/image-flags").then(function (r) { return r.json(); }).then(function (d) {
+          flags = {};
+          (d.flags || []).forEach(function (f) { flags[f.url] = f.note; });
+        }).catch(function () {}).then(cb);
+      }
+      function loadFlagList() {
+        var box = $("flag-list");
+        var urls = Object.keys(flags);
+        if (urls.length === 0) {
+          box.innerHTML = '<p class="upload-hint">✅ 目前没有标记任何图片</p>';
+          return;
+        }
+        box.innerHTML = urls.map(function (u) {
+          return '<div class="rv-thumb">' +
+            '<img data-zoomable src="' + escapeHtml(u) + '" loading="lazy" alt="附件" />' +
+            '<span class="rv-flag-badge">⚠️ 已标记</span>' +
+            '<button class="upload-btn rv-unflag" data-url="' + escapeHtml(u) + '">取消标记</button></div>';
+        }).join("");
+        bindFlagButtons(box);
       }
       function bindActions(container, cls, url) {
         container.querySelectorAll("." + cls).forEach(function (btn) {
@@ -81,12 +154,14 @@ import Sidebar from "../../../components/Sidebar.astro";
                   '<strong>' + escapeHtml(p.title) + '</strong>' +
                   '<span class="cp-meta">✍️ ' + escapeHtml(p.author) + " · " + p.created_at.slice(0, 16).replace("T", " ") + '</span>' +
                   '<div class="prose cp-body">' + escapeHtml(p.body).slice(0, 500) + '</div>' +
+                  thumbsHtml(extractImages(p.body)) +
                   '<div class="review-actions">' +
                   '<button class="upload-btn rv-btn" data-id="' + p.id + '" data-act="approve">✅ 批准发布</button>' +
                   '<button class="upload-btn upload-btn-ghost rv-btn" data-id="' + p.id + '" data-act="reject">🗑️ 驳回</button>' +
                   '</div></div>';
               }).join("");
               bindActions(list, "rv-btn", "/api/review/");
+              bindFlagButtons(list);
             }
             return true;
           });
@@ -105,22 +180,25 @@ import Sidebar from "../../../components/Sidebar.astro";
               return;
             }
             list.innerHTML = res.d.pending.map(function (s) {
+              var others = (s.media || []).filter(function (u) { return !isPic(u); });
               return '<div class="review-item">' +
                 '<strong>' + escapeHtml(s.title) + '</strong>' +
                 '<span class="cp-meta">💌 ' + escapeHtml(s.name) +
                 (s.contact ? "（" + escapeHtml(s.contact) + "）" : "") + " · " + s.created_at.slice(0, 16).replace("T", " ") + '</span>' +
                 '<div class="prose cp-body">' + escapeHtml(s.body).slice(0, 500) + '</div>' +
-                mediaHtml(s.media) +
+                thumbsHtml(s.media) +
+                (others.length ? mediaHtml(others) : "") +
                 '<div class="review-actions">' +
                 '<button class="upload-btn sb-btn" data-id="' + s.id + '" data-act="approve">✅ 批准并发布</button>' +
                 '<button class="upload-btn upload-btn-ghost sb-btn" data-id="' + s.id + '" data-act="reject">🗑️ 驳回</button>' +
                 '</div></div>';
             }).join("");
             bindActions(list, "sb-btn", "/api/review/submissions/");
+            bindFlagButtons(list);
           });
       }
 
-      function load() { loadPosts(); loadSubmissions(); loadInvites(); }
+      function load() { loadFlags(function () { loadPosts(); loadSubmissions(); loadInvites(); loadFlagList(); }); }
       load();
 
       // 邀请码管理 + IP 封禁

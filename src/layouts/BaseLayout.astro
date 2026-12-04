@@ -109,6 +109,31 @@ const isActive = (href: string) =>
 
     <a class="fab" href="/upload/" title="投稿一份回忆">📮</a>
 
+    <!-- 图片灯箱：点击正文图片全屏查看（滚轮/双指缩放、拖动、ESC 关闭） -->
+    <div class="lb-wrap" id="lb-viewer" hidden>
+      <div class="lb-img-box" id="lb-img-box"><img id="lb-img" alt="查看图片" /></div>
+      <div class="lb-bar">
+        <button id="lb-out" title="缩小">−</button>
+        <span id="lb-scale">100%</span>
+        <button id="lb-in" title="放大">＋</button>
+        <button id="lb-fit" title="复位">1:1</button>
+        <button id="lb-close" title="关闭 (Esc)">✕</button>
+      </div>
+    </div>
+
+    <!-- 图片预警确认弹窗：站长标记过的图片，点击先确认再查看 -->
+    <div class="warn-confirm" id="warn-confirm" hidden>
+      <div class="wc-card">
+        <p class="wc-icon">⚠️</p>
+        <p class="wc-text" id="wc-text">该图片涉及裸露或不雅内容</p>
+        <p class="wc-sub">确定要查看这张图片吗？</p>
+        <div class="wc-actions">
+          <button class="btn-pill" id="wc-cancel">取消</button>
+          <button class="btn-gradient" id="wc-ok">仍要查看</button>
+        </div>
+      </div>
+    </div>
+
     <footer class="site-footer">
       <div class="footer-inner">
         <p class="footer-brand" style="margin:0">
@@ -246,6 +271,112 @@ const isActive = (href: string) =>
         });
         document.addEventListener("click", function (e) {
           if (!e.target.closest(".search-box")) box.hidden = true;
+        });
+      })();
+    </script>
+    <script is:inline>
+      // 图片灯箱 + 图片预警确认（全站通用）
+      // - 普通图片：点击 .cp-body 内的 img 或 [data-zoomable] 图片 → 全屏灯箱
+      // - 预警图片：点击 .warn-cover / .warn-thumb-cover 遮罩 → 先弹确认 → 确认后才打开灯箱
+      (function () {
+        var wrap = document.getElementById("lb-viewer");
+        var img = document.getElementById("lb-img");
+        var box = document.getElementById("lb-img-box");
+        var scaleEl = document.getElementById("lb-scale");
+        var dlg = document.getElementById("warn-confirm");
+        if (!wrap || !img) return;
+        var scale = 1, tx = 0, ty = 0, dragging = false, sx = 0, sy = 0, ox = 0, oy = 0, pinchDist = 0;
+
+        function apply() {
+          img.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + scale + ")";
+          scaleEl.textContent = Math.round(scale * 100) + "%";
+        }
+        function reset() { scale = 1; tx = 0; ty = 0; apply(); }
+        function openViewer(url) {
+          img.src = url;
+          reset();
+          wrap.hidden = false;
+        }
+        function closeViewer() { wrap.hidden = true; img.removeAttribute("src"); }
+        function closeConfirm() { dlg.hidden = true; }
+
+        window.WistViewer = {
+          open: openViewer,
+          confirm: function (opts) {
+            document.getElementById("wc-text").textContent = opts.note || "该图片涉及裸露或不雅内容";
+            dlg.hidden = false;
+            document.getElementById("wc-ok").onclick = function () { closeConfirm(); openViewer(opts.src); };
+            document.getElementById("wc-cancel").onclick = closeConfirm;
+          },
+        };
+
+        document.getElementById("lb-close").addEventListener("click", closeViewer);
+        document.getElementById("lb-fit").addEventListener("click", reset);
+        document.getElementById("lb-in").addEventListener("click", function () { scale = Math.min(8, scale * 1.25); apply(); });
+        document.getElementById("lb-out").addEventListener("click", function () { scale = Math.max(0.2, scale / 1.25); apply(); });
+        // 点背景关闭（点图片本体不关，防止误触）
+        wrap.addEventListener("click", function (e) { if (e.target === wrap || e.target === box) closeViewer(); });
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") { closeViewer(); closeConfirm(); }
+        });
+        // 滚轮缩放
+        wrap.addEventListener("wheel", function (e) {
+          e.preventDefault();
+          scale = Math.min(8, Math.max(0.2, scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+          apply();
+        }, { passive: false });
+        // 鼠标拖动
+        img.addEventListener("mousedown", function (e) {
+          e.preventDefault();
+          dragging = true; sx = e.clientX; sy = e.clientY; ox = tx; oy = ty;
+        });
+        window.addEventListener("mousemove", function (e) {
+          if (!dragging) return;
+          tx = ox + e.clientX - sx; ty = oy + e.clientY - sy; apply();
+        });
+        window.addEventListener("mouseup", function () { dragging = false; });
+        // 双击复位
+        img.addEventListener("dblclick", reset);
+        // 触屏：单指拖动 + 双指捏合缩放
+        img.addEventListener("touchstart", function (e) {
+          if (e.touches.length === 2) {
+            pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          } else if (e.touches.length === 1) {
+            dragging = true; sx = e.touches[0].clientX; sy = e.touches[0].clientY; ox = tx; oy = ty;
+          }
+        }, { passive: true });
+        img.addEventListener("touchmove", function (e) {
+          if (e.touches.length === 2 && pinchDist) {
+            e.preventDefault();
+            var d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            scale = Math.min(8, Math.max(0.2, scale * (d / pinchDist)));
+            pinchDist = d; apply();
+          } else if (e.touches.length === 1 && dragging) {
+            tx = ox + e.touches[0].clientX - sx; ty = oy + e.touches[0].clientY - sy; apply();
+          }
+        }, { passive: false });
+        img.addEventListener("touchend", function () { dragging = false; pinchDist = 0; });
+
+        // 全局点击委托：预警遮罩 → 确认弹窗；普通图片 → 灯箱
+        document.addEventListener("click", function (e) {
+          var warn = e.target.closest(".warn-cover, .warn-thumb-cover");
+          if (warn) {
+            e.preventDefault();
+            e.stopPropagation();
+            var host = warn.closest(".warn-media, .warn-thumb");
+            if (host && host.getAttribute("data-src")) {
+              window.WistViewer.confirm({
+                src: host.getAttribute("data-src"),
+                note: host.getAttribute("data-note"),
+              });
+            }
+            return;
+          }
+          var im = e.target.closest(".cp-body img, img[data-zoomable]");
+          if (im && im.getAttribute("src")) {
+            e.preventDefault();
+            window.WistViewer.open(im.getAttribute("src"));
+          }
         });
       })();
     </script>

@@ -1022,6 +1022,74 @@ img {
   opacity: 1;
 }
 
+/* 访客一次性提醒弹窗 */
+.gate-remind {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 8, 18, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 500;
+  padding: 1rem;
+}
+
+.gr-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--bg-card-solid);
+  border: 1px solid var(--accent);
+  border-radius: 18px;
+  padding: 1.8rem 1.6rem;
+  text-align: center;
+  box-shadow: var(--shadow-hover);
+}
+
+.gr-card h3 {
+  font-size: 1.1rem;
+  margin-bottom: 0.6rem;
+  color: var(--text);
+}
+
+.gr-card p {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  margin-bottom: 1.2rem;
+}
+
+.gr-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.gr-actions .btn-gradient {
+  width: 100%;
+  text-align: center;
+}
+
+/* 我的邀请码 */
+.invite-code-box {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  justify-content: center;
+  padding: 1rem;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  border: 1px dashed var(--accent);
+  margin-bottom: 0.8rem;
+}
+
+.invite-code-box strong {
+  font-size: 1.6rem;
+  letter-spacing: 0.3em;
+  color: var(--accent);
+  font-family: monospace;
+}
+
 /* 收藏列表（个人中心） */.fav-row {
   display: flex;
   align-items: flex-start;

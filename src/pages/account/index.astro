@@ -21,6 +21,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
           <button class="acct-menu-item active" data-sec="info"><span>👤</span>我的信息</button>
           <button class="acct-menu-item" data-sec="safe"><span>🔒</span>账号安全</button>
           <button class="acct-menu-item" data-sec="fav"><span>⭐</span>我的收藏</button>
+          <button class="acct-menu-item" data-sec="invite"><span>🎫</span>我的邀请码</button>
           <a class="acct-menu-item" href="/community/mine/"><span>🏠</span>我的帖子</a>
           <a class="acct-menu-item" href="/community/review/" id="side-admin" hidden><span>🛡️</span>后台管理</a>
           <button class="acct-menu-item acct-logout" id="logout-btn"><span>🚪</span>退出登录</button>
@@ -111,6 +112,12 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
         <section class="acct-sec" id="sec-fav" hidden>
           <h3 class="acct-sec-title">我的收藏</h3>
           <div id="fav-list"><p class="upload-hint">加载中……</p></div>
+        </section>
+
+        <!-- 我的邀请码 -->
+        <section class="acct-sec" id="sec-invite" hidden>
+          <h3 class="acct-sec-title">我的邀请码</h3>
+          <div id="invite-body"><p class="upload-hint">加载中……</p></div>
         </section>
 
         <!-- 账号安全 -->
@@ -225,9 +232,48 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
           $("sec-info").hidden = btn.dataset.sec !== "info";
           $("sec-safe").hidden = btn.dataset.sec !== "safe";
           $("sec-fav").hidden = btn.dataset.sec !== "fav";
+          $("sec-invite").hidden = btn.dataset.sec !== "invite";
           if (btn.dataset.sec === "fav") loadFavs();
+          if (btn.dataset.sec === "invite") loadInvite();
         });
       });
+
+      // 我的邀请码
+      function loadInvite() {
+        fetch("/api/invite").then(function (r) { return r.json(); }).then(function (d) {
+          var box = $("invite-body");
+          if (d.status === "approved" && d.code) {
+            box.innerHTML =
+              '<p class="upload-hint" style="text-align:center">把今天的邀请码分享给朋友，TA 凭此码即可进入网站</p>' +
+              '<div class="invite-code-box"><strong id="iv-code">' + esc(d.code) + '</strong>' +
+              '<button class="btn-pill" id="iv-copy">复制</button></div>' +
+              '<p class="upload-hint" style="text-align:center">🔒 邀请码每天自动更换，请以当日显示为准（' + esc(d.updated_date) + ' 生成）</p>';
+            $("iv-copy").addEventListener("click", function () {
+              var self = this;
+              function done() { self.textContent = "已复制 ✓"; setTimeout(function () { self.textContent = "复制"; }, 1500); }
+              if (navigator.clipboard) navigator.clipboard.writeText($("iv-code").textContent).then(done).catch(done);
+              else done();
+            });
+            return;
+          }
+          if (d.status === "pending") {
+            box.innerHTML = '<p class="upload-hint" style="text-align:center">⏳ 邀请码申请已提交，等待站长审核……</p>';
+            return;
+          }
+          box.innerHTML =
+            '<p class="upload-hint" style="text-align:center">你还没有自己的邀请码。<br />申请通过后，每天会自动生成一个新邀请码，可分享给朋友进入网站。</p>' +
+            '<div class="center-submit" style="margin-top:0.8rem"><button class="btn-gradient" id="iv-apply">🎫 申请邀请码</button></div>';
+          $("iv-apply").addEventListener("click", function () {
+            this.disabled = true;
+            fetch("/api/invite/apply", { method: "POST" })
+              .then(function (r) { return r.json().then(function (d2) { return { ok: r.ok, d: d2 }; }); })
+              .then(function (res) {
+                if (!res.ok) { $("invite-body").innerHTML = '<p class="upload-hint">' + esc(res.d.error || "申请失败") + "</p>"; return; }
+                loadInvite();
+              });
+          });
+        });
+      }
 
       // 我的收藏（首次打开时加载）
       var favLoaded = false;

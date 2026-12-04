@@ -21,6 +21,16 @@ import Sidebar from "../../../components/Sidebar.astro";
           <h3 class="card-title"><span>📮</span>访客投稿信箱</h3>
           <div id="submission-list"><p class="upload-hint">加载中……</p></div>
         </section>
+
+        <section class="side-box">
+          <h3 class="card-title"><span>🎫</span>邀请码申请</h3>
+          <div id="invite-list"><p class="upload-hint">加载中……</p></div>
+        </section>
+
+        <section class="side-box">
+          <h3 class="card-title"><span>🚫</span>IP 封禁管理</h3>
+          <div id="ban-list"><p class="upload-hint">加载中……</p></div>
+        </section>
       </div>
       <Sidebar />
     </div>
@@ -110,8 +120,74 @@ import Sidebar from "../../../components/Sidebar.astro";
           });
       }
 
-      function load() { loadPosts(); loadSubmissions(); }
+      function load() { loadPosts(); loadSubmissions(); loadInvites(); }
       load();
+
+      // 邀请码管理 + IP 封禁
+      function loadInvites() {
+        fetch("/api/review/invites").then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            var box = $("invite-list");
+            if (!res.ok) {
+              box.innerHTML = '<p class="upload-hint">无权访问，请先登录站长账号</p>';
+              $("ban-list").innerHTML = "";
+              return;
+            }
+            var pending = res.d.invites.filter(function (i) { return i.status === "pending"; });
+            var approved = res.d.invites.filter(function (i) { return i.status === "approved"; });
+            var html = "";
+            if (pending.length === 0) {
+              html += '<p class="upload-hint">📭 暂无待审核的邀请码申请</p>';
+            } else {
+              html += pending.map(function (i) {
+                return '<div class="review-item"><strong>' + escapeHtml(i.nickname || i.username) +
+                  '</strong><span class="cp-meta">@' + escapeHtml(i.username) + " · 申请于 " + escapeHtml(i.updated_date || "") + '</span>' +
+                  '<div class="review-actions">' +
+                  '<button class="upload-btn iv-btn" data-id="' + i.user_id + '" data-act="approve">✅ 批准发码</button>' +
+                  '<button class="upload-btn upload-btn-ghost iv-btn" data-id="' + i.user_id + '" data-act="reject">🗑️ 驳回</button>' +
+                  '</div></div>';
+              }).join("");
+            }
+            html += '<p class="cp-meta" style="margin-top:0.6rem">已批准的邀请码（每天自动更换）：</p>';
+            html += approved.map(function (i) {
+              return '<div class="review-item" style="padding:.5rem 0"><strong style="font-family:monospace;letter-spacing:.15em">' + escapeHtml(i.code) +
+                '</strong><span class="cp-meta">—— ' + escapeHtml(i.nickname || i.username) + "（@" + escapeHtml(i.username) + "）</span></div>";
+            }).join("");
+            box.innerHTML = html;
+            box.querySelectorAll(".iv-btn").forEach(function (btn) {
+              btn.addEventListener("click", function () {
+                btn.disabled = true;
+                fetch("/api/review/invites/" + btn.dataset.id, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: btn.dataset.act }),
+                }).then(function (r) { return r.json(); }).then(function (d) { if (d.ok) loadInvites(); else btn.disabled = false; });
+              });
+            });
+            // IP 封禁
+            var bans = res.d.banned || [];
+            var bbox = $("ban-list");
+            if (bans.length === 0) {
+              bbox.innerHTML = '<p class="upload-hint">✅ 当前没有被封禁的 IP</p>';
+            } else {
+              bbox.innerHTML = bans.map(function (b) {
+                return '<div class="review-item" style="padding:.5rem 0"><strong style="font-family:monospace">' + escapeHtml(b.ip) +
+                  '</strong><span class="cp-meta">封禁于 ' + escapeHtml(b.banned_at) + '</span>' +
+                  '<div class="review-actions"><button class="upload-btn unban-btn" data-ip="' + escapeHtml(b.ip) + '">🔓 解除封禁</button></div></div>';
+              }).join("");
+              bbox.querySelectorAll(".unban-btn").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                  btn.disabled = true;
+                  fetch("/api/review/unban", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ ip: btn.dataset.ip }),
+                  }).then(function (r) { return r.json(); }).then(function (d) { if (d.ok) loadInvites(); else btn.disabled = false; });
+                });
+              });
+            }
+          });
+      }
     })();
   </script>
 </BaseLayout>

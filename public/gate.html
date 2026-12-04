@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌸</text></svg>" />
+<title>邀请码 · 紫藤回忆录</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(160deg, #141021 0%, #1b1530 55%, #2a1d47 100%);
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #ece9f7;
+    padding: 1rem;
+  }
+  .card {
+    width: 100%;
+    max-width: 400px;
+    background: rgba(40, 32, 64, 0.75);
+    border: 1px solid rgba(167, 139, 250, 0.25);
+    border-radius: 20px;
+    padding: 2.2rem 2rem;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    text-align: center;
+  }
+  .logo { font-size: 2rem; }
+  h1 { font-size: 1.3rem; margin: 0.7rem 0 0.4rem; }
+  .sub { color: #9d94b8; font-size: 0.88rem; line-height: 1.6; margin-bottom: 1.4rem; }
+  input {
+    width: 100%;
+    padding: 0.85rem 1rem;
+    border-radius: 12px;
+    border: 1px solid rgba(167, 139, 250, 0.3);
+    background: rgba(255, 255, 255, 0.06);
+    color: #ece9f7;
+    font-size: 1.15rem;
+    letter-spacing: 0.25em;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus { border-color: #a78bfa; }
+  input::placeholder { color: #6b6287; letter-spacing: 0.15em; font-size: 0.95rem; }
+  button {
+    width: 100%;
+    margin-top: 1rem;
+    padding: 0.85rem;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #7c5ce0, #a78bfa);
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  button:disabled { opacity: 0.6; cursor: wait; }
+  .msg { min-height: 1.4rem; margin-top: 1rem; font-size: 0.88rem; color: #f87171; }
+  .msg.ok { color: #86efac; }
+  .hint { margin-top: 1.2rem; color: #6b6287; font-size: 0.78rem; line-height: 1.6; }
+  .hidden { display: none; }
+  .ban-title { font-size: 1.6rem; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">🌸</div>
+    <h1>紫藤回忆录</h1>
+    <p class="sub">这是班级的私人回忆空间<br />请输入今日邀请码进入</p>
+    <form id="gate-form">
+      <input id="code" maxlength="8" autocomplete="off" placeholder="八位邀请码" required />
+      <button type="submit" id="go">进 入</button>
+    </form>
+    <p class="msg" id="msg"></p>
+    <p class="hint" id="fails-hint" hidden></p>
+    <p class="hint">邀请码每天更换 · 向站长或已认证的成员获取<br />连续输错 7 次将限制本次 IP 访问</p>
+  </div>
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      function esc(s) {
+        return String(s || "").replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      fetch("/api/gate/status").then(function (r) { return r.json(); }).then(function (d) {
+        if (d.banned) {
+          document.querySelector(".card").innerHTML =
+            '<div class="ban-title">🚫</div><h1>访问受限</h1>' +
+            '<p class="sub">该 IP 因多次输入错误邀请码已被暂时屏蔽<br />请联系站长解除限制</p>';
+          return;
+        }
+        if (d.passed) { location.href = "/"; return; }
+        if (d.fails > 0) {
+          $("fails-hint").hidden = false;
+          $("fails-hint").textContent = "⚠️ 本 IP 已错误 " + d.fails + " / " + d.max + " 次";
+        }
+      });
+      $("gate-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var btn = $("go");
+        btn.disabled = true;
+        $("msg").textContent = "";
+        fetch("/api/gate/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: $("code").value.trim() }),
+        }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            btn.disabled = false;
+            if (res.ok) { $("msg").className = "msg ok"; $("msg").textContent = "通过 ✓ 正在进入……"; setTimeout(function () { location.href = "/"; }, 400); return; }
+            if (res.d.banned) {
+              document.querySelector(".card").innerHTML =
+                '<div class="ban-title">🚫</div><h1>访问受限</h1>' +
+                '<p class="sub">该 IP 因多次输入错误邀请码已被暂时屏蔽<br />请联系站长解除限制</p>';
+              return;
+            }
+            $("msg").textContent = esc(res.d.error || "邀请码不正确");
+            if (typeof res.d.fails === "number") {
+              $("fails-hint").hidden = false;
+              $("fails-hint").textContent = "⚠️ 本 IP 已错误 " + res.d.fails + " / " + res.d.max + " 次";
+            }
+          }).catch(function () { btn.disabled = false; $("msg").textContent = "网络错误，稍后再试"; });
+      });
+    })();
+  </script>
+</body>
+</html>

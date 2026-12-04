@@ -21,6 +21,68 @@ const COS_PUBLIC_BASE = `https://${COS_BUCKET}.cos.${COS_REGION}.myqcloud.com`;
 
 const db = new Database("/home/ubuntu/wisteria-api/data.db");
 db.pragma("journal_mode = WAL");
+
+// ---------- 访问门禁（邀请码） ----------
+// 站点由 Nginx auth_request 调 /api/gate/check 守门；
+// 邀请码 8 位（大小写字母+数字），每天自动随机更换；
+// 验码错误 7 次 → 封禁来源 IP。
+const GATE_SECRET_FILE = "/home/ubuntu/wisteria-api/gate_secret.txt";
+let GATE_SECRET = "";
+try {
+  GATE_SECRET = fs.readFileSync(GATE_SECRET_FILE, "utf8").trim();
+} catch (_) {
+  GATE_SECRET = crypto.randomBytes(32).toString("hex");
+  fs.writeFileSync(GATE_SECRET_FILE, GATE_SECRET, { mode: 0o600 });
+}
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function gateToken() {
+  return crypto.createHmac("sha256", GATE_SECRET).update(todayStr()).digest("hex");
+}
+function genCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  let c;
+  do {
+    c = "";
+    for (let i = 0; i < 8; i++) c += chars[Math.floor(Math.random() * chars.length)];
+  } while (!(/[a-z]/.test(c) && /[A-Z]/.test(c) && /\d/.test(c)));
+  return c;
+}
+function clientIp(req) {
+  // X-Real-IP 由 Nginx 强制覆盖为真实来源，不可伪造；直连时回退到 socket 地址
+  let ip = req.headers["x-real-ip"] || req.socket.remoteAddress || "";
+  if (ip.startsWith("::ffff:")) ip = ip.slice(7);
+  if (ip === "::1") ip = "127.0.0.1";
+  return ip;
+}
+function isBanned(ip) {
+  return !!db.prepare("SELECT 1 FROM banned_ips WHERE ip = ?").get(ip);
+}
+function gateCookieOk(req) {
+  const m = (req.headers.cookie || "").match(/gate_token=([a-f0-9]{64})/);
+  return !!m && m[1] === gateToken();
+}
+// 每日轮换已批准的邀请码 + 保证站长账号自动持有邀请码
+function refreshCodes() {
+  const today = todayStr();
+  const stale = db.prepare("SELECT user_id FROM invite_codes WHERE status = 'approved' AND updated_date < ?").all(today);
+  const upd = db.prepare("UPDATE invite_codes SET code = ?, updated_date = ?, updated_at = datetime('now','localtime') WHERE user_id = ?");
+  for (const r of stale) {
+    let c;
+    do { c = genCode(); } while (db.prepare("SELECT 1 FROM invite_codes WHERE code = ?").get(c));
+    upd.run(c, today, r.user_id);
+  }
+  const admins = db.prepare("SELECT id FROM users WHERE is_admin = 1").all();
+  const ins = db.prepare("INSERT OR IGNORE INTO invite_codes (user_id, code, status, updated_date) VALUES (?, ?, 'approved', ?)");
+  for (const a of admins) {
+    let c;
+    do { c = genCode(); } while (db.prepare("SELECT 1 FROM invite_codes WHERE code = ?").get(c));
+    ins.run(a.id, c, today);
+  }
+}
 db.exec(`
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -96,6 +158,16 @@ try {
 } catch (_) { /* 列已存在 */ }
 // 站长更新日志（网页可直接写）
 db.exec("CREATE TABLE IF NOT EXISTS updates (id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, title TEXT NOT NULL, items TEXT NOT NULL, created_at TEXT DEFAULT (datetime('now')))");
+// 邀请码门禁：用户邀请码 / 验码失败计数 / IP 封禁
+db.exec(`CREATE TABLE IF NOT EXISTS invite_codes (
+  user_id INTEGER PRIMARY KEY,
+  code TEXT UNIQUE NOT NULL,
+  status TEXT DEFAULT 'pending',
+  updated_date TEXT DEFAULT '',
+  updated_at TEXT DEFAULT (datetime('now','localtime'))
+)`);
+db.exec("CREATE TABLE IF NOT EXISTS gate_fails (ip TEXT PRIMARY KEY, count INTEGER DEFAULT 0, last_at TEXT DEFAULT (datetime('now','localtime')))");
+db.exec("CREATE TABLE IF NOT EXISTS banned_ips (ip TEXT PRIMARY KEY, banned_at TEXT DEFAULT (datetime('now','localtime')))");
 
 const CATEGORIES = ["回忆", "照片", "音乐", "祝福", "闲聊"];
 
@@ -185,6 +257,7 @@ function levelInfo(userId) {
 
 // ---------- 应用 ----------
 const app = express();
+app.set("trust proxy", true);
 app.use(express.json({ limit: "256kb" }));
 
 app.post("/api/register", (req, res) => {
@@ -459,6 +532,102 @@ app.post("/api/updates", requireAdmin, (req, res) => {
 app.delete("/api/updates/:id", requireAdmin, (req, res) => {
   const info = db.prepare("DELETE FROM updates WHERE id = ?").run(req.params.id);
   if (info.changes === 0) return res.status(404).json({ error: "记录不存在" });
+  res.json({ ok: true });
+});
+
+// ---------- 邀请码门禁 ----------
+// 供 Nginx auth_request 调用
+app.get("/api/gate/check", (req, res) => {
+  const ip = clientIp(req);
+  if (isBanned(ip)) return res.sendStatus(403);
+  res.sendStatus(gateCookieOk(req) ? 200 : 401);
+});
+
+// 门禁页状态查询（公开）
+app.get("/api/gate/status", (req, res) => {
+  const ip = clientIp(req);
+  const banned = isBanned(ip);
+  const f = db.prepare("SELECT count FROM gate_fails WHERE ip = ?").get(ip);
+  res.json({ banned, passed: !banned && gateCookieOk(req), fails: f ? f.count : 0, max: 7 });
+});
+
+// 提交邀请码
+app.post("/api/gate/verify", (req, res) => {
+  const ip = clientIp(req);
+  if (isBanned(ip)) return res.status(403).json({ error: "该 IP 已因多次输入错误被限制访问，请联系站长解除" });
+  const code = (req.body?.code || "").trim();
+  refreshCodes();
+  const row = db.prepare("SELECT user_id FROM invite_codes WHERE code = ? AND status = 'approved'").get(code);
+  if (row) {
+    db.prepare("DELETE FROM gate_fails WHERE ip = ?").run(ip);
+    res.setHeader("Set-Cookie", `gate_token=${gateToken()}; HttpOnly; Path=/; Max-Age=86400; SameSite=Lax`);
+    return res.json({ ok: true });
+  }
+  const cur = db.prepare("SELECT count FROM gate_fails WHERE ip = ?").get(ip);
+  const n = (cur ? cur.count : 0) + 1;
+  if (cur) db.prepare("UPDATE gate_fails SET count = ?, last_at = datetime('now','localtime') WHERE ip = ?").run(n, ip);
+  else db.prepare("INSERT INTO gate_fails (ip, count) VALUES (?, ?)").run(ip, n);
+  if (n >= 7) db.prepare("INSERT OR IGNORE INTO banned_ips (ip) VALUES (?)").run(ip);
+  res.status(400).json({
+    error: n >= 7 ? "错误次数过多，该 IP 已被限制访问" : "邀请码不正确",
+    fails: n, max: 7, banned: n >= 7,
+  });
+});
+
+// 我的邀请码状态
+app.get("/api/invite", requireAuth, (req, res) => {
+  refreshCodes();
+  const row = db.prepare("SELECT code, status, updated_date FROM invite_codes WHERE user_id = ?").get(req.user.id);
+  if (!row) return res.json({ status: "none" });
+  res.json({ status: row.status, code: row.status === "approved" ? row.code : null, updated_date: row.updated_date });
+});
+
+// 申请邀请码（首次）
+app.post("/api/invite/apply", requireAuth, (req, res) => {
+  const exists = db.prepare("SELECT 1 FROM invite_codes WHERE user_id = ?").get(req.user.id);
+  if (exists) return res.status(400).json({ error: "你已提交过申请，请等待站长审核" });
+  db.prepare("INSERT INTO invite_codes (user_id, code, status, updated_date) VALUES (?, ?, 'pending', ?)")
+    .run(req.user.id, "(待生成)", todayStr());
+  res.json({ ok: true });
+});
+
+// 站长：邀请码管理（申请列表 + 全部码 + IP 封禁）
+app.get("/api/review/invites", requireAdmin, (req, res) => {
+  refreshCodes();
+  const invites = db.prepare(`
+    SELECT i.user_id, i.code, i.status, i.updated_date, i.updated_at,
+      u.username, u.nickname
+    FROM invite_codes i JOIN users u ON u.id = i.user_id
+    ORDER BY CASE i.status WHEN 'pending' THEN 0 ELSE 1 END, i.updated_at DESC`).all();
+  const banned = db.prepare("SELECT ip, banned_at FROM banned_ips ORDER BY banned_at DESC").all();
+  res.json({ invites, banned });
+});
+
+// 站长：批准 / 驳回申请
+app.post("/api/review/invites/:userId", requireAdmin, (req, res) => {
+  const action = req.body?.action;
+  const row = db.prepare("SELECT * FROM invite_codes WHERE user_id = ?").get(req.params.userId);
+  if (!row) return res.status(404).json({ error: "申请不存在" });
+  if (action === "approve") {
+    let c;
+    do { c = genCode(); } while (db.prepare("SELECT 1 FROM invite_codes WHERE code = ?").get(c));
+    db.prepare("UPDATE invite_codes SET code = ?, status = 'approved', updated_date = ?, updated_at = datetime('now','localtime') WHERE user_id = ?")
+      .run(c, todayStr(), row.user_id);
+    return res.json({ ok: true });
+  }
+  if (action === "reject") {
+    db.prepare("DELETE FROM invite_codes WHERE user_id = ?").run(row.user_id);
+    return res.json({ ok: true });
+  }
+  res.status(400).json({ error: "无效操作" });
+});
+
+// 站长：解除 IP 封禁
+app.post("/api/review/unban", requireAdmin, (req, res) => {
+  const ip = (req.body?.ip || "").trim();
+  if (!ip) return res.status(400).json({ error: "缺少 IP" });
+  db.prepare("DELETE FROM banned_ips WHERE ip = ?").run(ip);
+  db.prepare("DELETE FROM gate_fails WHERE ip = ?").run(ip);
   res.json({ ok: true });
 });
 

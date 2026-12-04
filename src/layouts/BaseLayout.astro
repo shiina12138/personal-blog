@@ -94,6 +94,18 @@ const isActive = (href: string) =>
     </nav>
     <button class="nav-drawer-handle" id="nav-handle" aria-label="打开导航">☰</button>
 
+    <!-- 访客一次性提醒弹窗 -->
+    <div class="gate-remind" id="gate-remind" hidden>
+      <div class="gr-card">
+        <h3>🌸 欢迎来到紫藤回忆录</h3>
+        <p>你已通过邀请码进入。注册并登录后，可以发帖、评论、点赞和收藏哦～</p>
+        <div class="gr-actions">
+          <a class="btn-gradient" href="/community/#join">去注册 / 登录</a>
+          <button class="link-btn" id="gr-close">稍后再说</button>
+        </div>
+      </div>
+    </div>
+
     <a class="fab" href="/upload/" title="投稿一份回忆">📮</a>
 
     <footer class="site-footer">
@@ -162,6 +174,26 @@ const isActive = (href: string) =>
         }
         fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) { render(d.user); })
           .catch(function () { render(null); });
+      })();
+    </script>
+
+    <script is:inline>
+      // 访客（已过门禁但未登录）弹窗提醒，仅提示一次
+      (function () {
+        var modal = document.getElementById("gate-remind");
+        if (!modal) return;
+        fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) {
+          if (d.user) return;
+          return fetch("/api/gate/status").then(function (r) { return r.json(); }).then(function (s) {
+            if (!s.passed) return;
+            try { if (localStorage.getItem("gate-remind-seen")) return; } catch (e) {}
+            modal.hidden = false;
+            document.getElementById("gr-close").addEventListener("click", function () {
+              modal.hidden = true;
+              try { localStorage.setItem("gate-remind-seen", "1"); } catch (e) {}
+            });
+          });
+        }).catch(function () {});
       })();
     </script>
 

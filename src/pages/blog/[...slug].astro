@@ -97,8 +97,8 @@ const author = post.data.author ?? DEFAULT_AUTHOR;
       next.textContent = "下一页 →";
       nav.append(prev, info, next);
       const update = () => {
-        const shown = page * PAGE;
-        blocks.forEach((b, i) => ((b as HTMLElement).hidden = i >= shown));
+        const start = (page - 1) * PAGE;
+        blocks.forEach((b, i) => ((b as HTMLElement).hidden = i < start || i >= start + PAGE));
         info.textContent = `第 ${page} / ${totalPages} 页 · 共 ${imgs.length} 张照片`;
         (prev as HTMLButtonElement).disabled = page <= 1;
         (next as HTMLButtonElement).disabled = page >= totalPages;

@@ -50,12 +50,10 @@ import Sidebar from "../../../components/Sidebar.astro";
         var c = colors[Math.min(Math.max(lv || 0, 0), 6)];
         return '<span class="lv-badge" style="background:' + c + '">Lv' + (lv || 0) + "</span>";
       }
-      // 用户名链接：可跳转个人主页（访客投稿无账号则纯文本）
-      function userLink(name, username, lv) {
-        var n = escapeHtml(name);
-        var b = lvBadge(lv);
-        if (username) return '<a class="user-link" href="/user/?u=' + encodeURIComponent(username) + '">' + n + "</a>" + b;
-        return n + b;
+      // 用户名徽章间距由 CSS 控制；头像为跳转个人主页的点击区
+      function avWrap(username, avHtml) {
+        if (username) return '<a class="user-av" href="/user/?u=' + encodeURIComponent(username) + '">' + avHtml + "</a>";
+        return avHtml;
       }
 
       function renderBody(text) {
@@ -151,9 +149,9 @@ import Sidebar from "../../../components/Sidebar.astro";
                   "<p>" + escapeHtml(p.quote_excerpt || "") + "</p></a>"
                 : "";
               $("post-detail").innerHTML =
-                '<div class="detail-head">' + avatarHtml(p.author_avatar, p.author) +
+                '<div class="detail-head">' + avWrap(p.author_username, avatarHtml(p.author_avatar, p.author)) +
                 '<div><h2 class="cp-title">' + escapeHtml(p.title) + (p.category ? '<span class="cat-chip">' + escapeHtml(p.category) + "</span>" : "") + '</h2>' +
-                '<p class="cp-meta">✍️ ' + userLink(p.author, p.author_username, p.author_level) + " · " + String(p.published_at || p.created_at).slice(0, 10) + '</p></div></div>' +
+                '<p class="cp-meta">✍️ ' + escapeHtml(p.author) + lvBadge(p.author_level) + " · " + String(p.published_at || p.created_at).slice(0, 10) + '</p></div></div>' +
                 mediaHtml +
                 '<div class="prose cp-body">' + renderBody(p.body) + "</div>" +
                 '<div class="detail-actions">' +
@@ -200,7 +198,8 @@ import Sidebar from "../../../components/Sidebar.astro";
         nav.appendChild(next);
         bodyEl.after(nav);
         var update = function (scroll) {
-          blocks.forEach(function (b, i) { b.hidden = i >= ip * PAGE; });
+          var start = (ip - 1) * PAGE;
+          blocks.forEach(function (b, i) { b.hidden = i < start || i >= start + PAGE; });
           info.textContent = "第 " + ip + " / " + totalPages + " 页 · 共 " + imgs.length + " 张照片";
           prev.disabled = ip <= 1;
           next.disabled = ip >= totalPages;
@@ -248,8 +247,8 @@ import Sidebar from "../../../components/Sidebar.astro";
               return;
             }
             list.innerHTML = d.comments.map(function (c) {
-              return '<div class="comment-item"><div class="comment-head">' + avatarHtml(c.author_avatar, c.author) +
-                "<div><strong>" + userLink(c.author, c.author_username, c.author_level) + '</strong>' +
+              return '<div class="comment-item"><div class="comment-head">' + avWrap(c.author_username, avatarHtml(c.author_avatar, c.author)) +
+                "<div><strong>" + escapeHtml(c.author) + lvBadge(c.author_level) + '</strong>' +
                 '<span class="cp-meta">' + c.created_at.slice(0, 16).replace("T", " ") + '</span></div></div>' +
                 '<p>' + escapeHtml(c.body) + '</p></div>';
             }).join("");

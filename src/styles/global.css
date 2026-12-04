@@ -3943,6 +3943,22 @@ a.pager-btn:hover {
   line-height: 1.5;
   vertical-align: middle;
   transform: translateY(-1px);
+  margin-left: 0.45em;
+  margin-right: 0.15em;
+}
+
+/* 头像 = 个人主页跳转点击区 */
+.user-av {
+  display: inline-block;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  border-radius: 50%;
+}
+.user-av:hover {
+  transform: scale(1.06);
+}
+.user-av .avatar {
+  box-shadow: 0 0 0 2px rgba(167, 139, 250, 0.45);
 }
 
 /* 可点击的用户名（跳转个人主页） */

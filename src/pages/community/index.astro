@@ -147,12 +147,10 @@ import Sidebar from "../../components/Sidebar.astro";
         var c = colors[Math.min(Math.max(lv || 0, 0), 6)];
         return '<span class="lv-badge" style="background:' + c + '">Lv' + (lv || 0) + "</span>";
       }
-      // 行式信息流里整行是 <a>，用户名用 span + 点击跳转（避免嵌套链接）
-      function userSpan(name, username, lv) {
-        var n = escapeHtml(name);
-        var b = lvBadge(lv);
-        if (username) return '<span class="user-link" data-href="/user/?u=' + encodeURIComponent(username) + '">' + n + "</span>" + b;
-        return n + b;
+      // 行式信息流里整行是 <a>，头像跳转用 span + 点击事件（避免嵌套链接）
+      function avWrap(username, avHtml) {
+        if (username) return '<span class="user-av" data-href="/user/?u=' + encodeURIComponent(username) + '">' + avHtml + "</span>";
+        return avHtml;
       }
 
       // ---- 登录状态 ----
@@ -312,7 +310,7 @@ import Sidebar from "../../components/Sidebar.astro";
           .then(cb);
       }
       function row(post) {
-        var av = avatarHtml(post.author_avatar, post.author, false);
+        var av = avWrap(post.author_username, avatarHtml(post.author_avatar, post.author, false));
         var thumb = "";
         // 列表缩略图走 COS 缩图（webp），灯箱/详情看原图
         var cov = post.cover && post.cover.indexOf("myqcloud.com") !== -1 && post.cover.indexOf("imageView2") === -1
@@ -342,7 +340,7 @@ import Sidebar from "../../components/Sidebar.astro";
           '<strong class="feed-title">' + escapeHtml(post.title) + '<span class="cat-chip">' + escapeHtml(post.category || "闲聊") + "</span></strong>" +
           (post.excerpt ? '<span class="feed-excerpt">' + escapeHtml(post.excerpt) + "</span>" : "") +
           quote +
-          '<span class="feed-meta">✍️ ' + userSpan(post.author, post.author_username, post.author_level) + " · " + String(post.published_at || "").slice(0, 10) +
+          '<span class="feed-meta">✍️ ' + escapeHtml(post.author) + lvBadge(post.author_level) + " · " + String(post.published_at || "").slice(0, 10) +
           " · 💬 " + post.comments +
           ' · <span class="feed-like' + (post.liked ? " on" : "") + '" data-id="' + post.id + '">❤️ <i>' + post.likes + "</i></span>" +
           "</span>" +
@@ -372,9 +370,9 @@ import Sidebar from "../../components/Sidebar.astro";
       $("load-more").addEventListener("click", function () { loadPosts(page, false); });
       loadFlags(function () { loadPosts(1, true); });
 
-      // 信息流内点赞 / 用户名跳转（阻止跳转到详情）
+      // 信息流内点赞 / 头像跳转个人主页（阻止跳转到详情）
       $("feed-list").addEventListener("click", function (e) {
-        var ul = e.target.closest(".user-link");
+        var ul = e.target.closest(".user-av");
         if (ul) {
           e.preventDefault();
           e.stopPropagation();

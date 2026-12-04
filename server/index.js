@@ -8,8 +8,18 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import COS from "cos-nodejs-sdk-v5";
+import { execFile, execFileSync } from "child_process";
 
 const PORT = process.env.PORT || 3000;
+
+// ffmpeg 检测（用于视频/音频上传压缩转码，未安装则跳过转码保留原文件）
+let FFMPEG = false;
+try {
+  execFileSync("which", ["ffmpeg"], { stdio: "ignore" });
+  FFMPEG = true;
+} catch { /* 未安装 */ }
+const VIDEO_EXT = /\.(mp4|mov|webm)$/i;
+const AUDIO_EXT = /\.(mp3|m4a|wav)$/i;
 const UPLOAD_DIR = process.env.UPLOAD_DIR || "/home/ubuntu/uploads";
 const MAX_UPLOAD_MB = 25;
 const COS_BUCKET = process.env.COS_BUCKET || "ziteng-img-1548659532";
@@ -224,9 +234,49 @@ const upload = multer({
 });
 
 // 上传文件列表 → COS（失败回退本地 /media/），返回 URL 数组
+// 视频/音频先经 ffmpeg 压缩转码（画质优先：H.264 CRF26 / MP3 VBR q2，失败或变大则保留原文件）
+function transcodeMedia(f) {
+  return new Promise((resolve) => {
+    if (!FFMPEG) return resolve(null);
+    const isV = VIDEO_EXT.test(f.filename), isA = AUDIO_EXT.test(f.filename);
+    if (!isV && !isA) return resolve(null);
+    if (isA && f.size < 2 * 1024 * 1024) return resolve(null);
+    const outExt = isV ? ".mp4" : ".mp3";
+    const out = f.path.replace(/\.[^.]+$/, outExt);
+    const args = isV
+      // 视频压制：H.264 CRF26（视觉无损级别）、长边上限 1920、音频 AAC 128k、faststart 边下边播
+      ? ["-nostdin", "-y", "-i", f.path,
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
+         "-vf", "scale=if(gt(iw\\,ih)\\,min(1920\\,iw)\\,-2):if(gt(iw\\,ih)\\,-2\\,min(1920\\,ih))",
+         "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-threads", "1", out]
+      // 音频压制：MP3 VBR q2（约 190kbps，接近透明音质），小文件不处理
+      : ["-nostdin", "-y", "-i", f.path, "-c:a", "libmp3lame", "-q:a", "2", "-threads", "1", out];
+    execFile("nice", ["-n", "10", "ffmpeg", ...args], { timeout: 240000, maxBuffer: 10 * 1024 * 1024 }, (err) => {
+      if (err) {
+        console.error("转码失败，保留原文件:", f.filename, err.message.split("\n")[0]);
+        return resolve(null);
+      }
+      try {
+        const sz = fs.statSync(out).size;
+        if (sz > 0 && sz < f.size) {
+          fs.unlink(f.path, () => {});
+          f.path = out;
+          f.filename = f.filename.replace(/\.[^.]+$/, outExt);
+          console.log("转码完成:", f.filename, (f.size / 1048576).toFixed(1) + "MB ->", (sz / 1048576).toFixed(1) + "MB");
+          resolve(true);
+        } else {
+          fs.unlink(out, () => {});
+          resolve(null);
+        }
+      } catch (e) { resolve(null); }
+    });
+  });
+}
+
 async function saveFiles(files) {
   const urls = [];
   for (const f of files || []) {
+    await transcodeMedia(f);
     if (cosClient) {
       try {
         await new Promise((resolve, reject) => {

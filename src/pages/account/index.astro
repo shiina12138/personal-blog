@@ -314,16 +314,19 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
         if (!f) return;
         if (f.size > 5 * 1024 * 1024) { msg("profile-msg", "头像不能超过 5MB", false); this.value = ""; return; }
         renderAvatar(URL.createObjectURL(f), user.nickname || user.username);
-        var fd = new FormData();
-        fd.append("avatar", f);
-        msg("profile-msg", "头像上传中……", true);
-        fetch("/api/upload/avatar", { method: "POST", body: fd })
+        msg("profile-msg", "头像处理中……", true);
+        window.WistCompress.file(f).then(function (cf) {
+          var fd = new FormData();
+          fd.append("avatar", cf);
+          msg("profile-msg", "头像上传中……", true);
+          return fetch("/api/upload/avatar", { method: "POST", body: fd })
           .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
           .then(function (res) {
             if (!res.ok) { msg("profile-msg", res.d.error || "头像上传失败", false); return; }
             newAvatarUrl = res.d.url;
             msg("profile-msg", "头像已上传，点「保存」生效", true);
           }).catch(function () { msg("profile-msg", "头像上传出错", false); });
+        });
       });
 
       // 保存资料

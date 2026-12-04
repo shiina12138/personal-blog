@@ -298,13 +298,17 @@ import Sidebar from "../../components/Sidebar.astro";
       function row(post) {
         var av = avatarHtml(post.author_avatar, post.author, false);
         var thumb = "";
+        // 列表缩略图走 COS 缩图（webp），灯箱/详情看原图
+        var cov = post.cover && post.cover.indexOf("myqcloud.com") !== -1 && post.cover.indexOf("imageView2") === -1
+          ? post.cover + "?imageView2/2/w/560/format/webp"
+          : post.cover;
         if (post.cover) {
           if (flags[post.cover]) {
             thumb = '<span class="warn-thumb" data-src="' + escapeHtml(post.cover) + '" data-note="' + escapeHtml(flags[post.cover]) + '">' +
-              '<img class="feed-thumb warn-blur" src="' + escapeHtml(post.cover) + '" loading="lazy" alt="" />' +
+              '<img class="feed-thumb warn-blur" src="' + escapeHtml(cov) + '" loading="lazy" alt="" />' +
               '<span class="warn-thumb-cover">⚠️</span></span>';
           } else {
-            thumb = '<img class="feed-thumb" src="' + escapeHtml(post.cover) + '" loading="lazy" alt="" />';
+            thumb = '<img class="feed-thumb" src="' + escapeHtml(cov) + '" loading="lazy" alt="" />';
           }
         }
         var quote = post.quote_id

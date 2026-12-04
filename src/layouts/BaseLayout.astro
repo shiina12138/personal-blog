@@ -41,6 +41,8 @@ const isActive = (href: string) =>
       href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌸</text></svg>"
     />
     {preloadHero && <link rel="preload" as="image" href="/images/hero-bg.webp" />}
+    <link rel="preconnect" href="https://ziteng-img-1548659532.cos.ap-shanghai.myqcloud.com" />
+    <link rel="dns-prefetch" href="https://ziteng-img-1548659532.cos.ap-shanghai.myqcloud.com" />
     <title>{pageTitle}</title>
   </head>
   <body>
@@ -217,6 +219,81 @@ const isActive = (href: string) =>
     </script>
 
     <script is:inline>
+      // 全局上传前图片压缩：canvas 重编码（画质优先，尽量小体积）
+      window.WistCompress = {
+        file: function (file) {
+          return new Promise(function (resolve) {
+            if (!file || !/^image\//.test(file.type) || /gif/i.test(file.type) || file.size < 300 * 1024) return resolve(file);
+            var url = URL.createObjectURL(file);
+            var im = new Image();
+            im.onload = function () {
+              try {
+                var MAXDIM = 2560;
+                var W = im.naturalWidth, H = im.naturalHeight;
+                var scale = Math.min(1, MAXDIM / Math.max(W, H));
+                var cw = Math.max(1, Math.round(W * scale)), ch = Math.max(1, Math.round(H * scale));
+                var cv = document.createElement("canvas");
+                cv.width = cw; cv.height = ch;
+                cv.getContext("2d").drawImage(im, 0, 0, cw, ch);
+                var isPng = /png/i.test(file.type);
+                // PNG 透明检测（8x8 抽样）：含透明通道保留 PNG，否则转 JPEG
+                var hasAlpha = false;
+                if (isPng) {
+                  try {
+                    var sc = document.createElement("canvas");
+                    sc.width = 8; sc.height = 8;
+                    var sctx = sc.getContext("2d");
+                    sctx.drawImage(im, 0, 0, 8, 8);
+                    var px = sctx.getImageData(0, 0, 8, 8).data;
+                    for (var p = 3; p < px.length; p += 4) { if (px[p] < 250) { hasAlpha = true; break; } }
+                  } catch (e) { hasAlpha = true; }
+                }
+                var finish = function (blob, name) {
+                  URL.revokeObjectURL(url);
+                  if (blob && blob.size < file.size) {
+                    resolve(new File([blob], name, { type: blob.type }));
+                  } else { resolve(file); }
+                };
+                if (isPng && hasAlpha) { cv.toBlob(function (b) { finish(b, file.name); }, "image/png"); return; }
+                // JPEG 逐级降质：0.82 起步，仍 >2.5MB 再降到 0.7 / 0.6，之后缩到 1600px
+                var tryQ = function (q) {
+                  cv.toBlob(function (b) {
+                    if (!b) return resolve(file);
+                    if (b.size > 2.5 * 1024 * 1024 && q > 0.55) return tryQ(q - 0.12);
+                    if (b.size > 4 * 1024 * 1024 && Math.max(cw, ch) > 1600) {
+                      cv.width = Math.round(cw * 1600 / Math.max(cw, ch));
+                      cv.height = Math.round(ch * 1600 / Math.max(cw, ch));
+                      cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+                      cw = cv.width; ch = cv.height;
+                      return tryQ(0.72);
+                    }
+                    finish(b, file.name.replace(/\.[^.]+$/, "") + ".jpg");
+                  }, "image/jpeg", q);
+                };
+                tryQ(0.82);
+              } catch (e) { URL.revokeObjectURL(url); resolve(file); }
+            };
+            im.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+            im.src = url;
+          });
+        },
+        // 批量压缩并显示进度，完成后回调
+        list: function (files, onProgress) {
+          var out = [], i = 0;
+          var next = function () {
+            if (i >= files.length) return Promise.resolve(out);
+            return window.WistCompress.file(files[i]).then(function (f) {
+              out.push(f); i++;
+              if (onProgress) onProgress(i, files.length);
+              return next();
+            });
+          };
+          return next();
+        },
+      };
+    </script>
+
+    <script is:inline>
       // 过邀请码进入后的欢迎弹窗：对所有人弹一次（无论有无账户——过码即先退出登录态）
       // 关闭方式任选其一：稍后再说 / 去登录 / 去注册，任何一种都会永久标记不再弹（cookie + localStorage 双保险）
       (function () {
@@ -306,7 +383,8 @@ const isActive = (href: string) =>
         }
         function reset() { scale = 1; tx = 0; ty = 0; apply(); }
         function openViewer(url) {
-          img.src = url;
+          // 列表缩略图带 COS imageView2 参数，灯箱里剥离参数看原图
+          img.src = String(url).replace(/[?&]imageView2[^?]*$/, "");
           reset();
           wrap.hidden = false;
         }

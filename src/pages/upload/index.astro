@@ -147,17 +147,23 @@ import { SITE_TITLE } from "../../consts";
         };
         var run = function () {
           if (files.length > 0) {
-            var fd = new FormData();
-            for (var i = 0; i < files.length; i++) fd.append("files", files[i]);
-            fetch("/api/upload", { method: "POST", body: fd })
-              .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-              .then(function (res) {
-                if (!res.ok) throw new Error(res.d.error || "附件上传失败");
-                window.__mUrls = res.d.urls;
-                return doPost(res.d.urls[0]);
-              })
-              .catch(function (err) { msgEl.textContent = (err.message || "提交失败") + "，请稍后再试。"; msgEl.hidden = false; })
-              .finally(function () { btn.disabled = false; btn.textContent = "✈ 发布（提交审核）"; });
+            msgEl.textContent = "压缩图片中……"; msgEl.hidden = false;
+            window.WistCompress.list(files, function (n, total) {
+              msgEl.textContent = "压缩图片中…… " + n + "/" + total;
+            }).then(function (fl) {
+              var fd = new FormData();
+              for (var i = 0; i < fl.length; i++) fd.append("files", fl[i]);
+              msgEl.textContent = "上传中……";
+              return fetch("/api/upload", { method: "POST", body: fd })
+                .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+                .then(function (res) {
+                  if (!res.ok) throw new Error(res.d.error || "附件上传失败");
+                  window.__mUrls = res.d.urls;
+                  return doPost(res.d.urls[0]);
+                });
+            })
+            .catch(function (err) { msgEl.textContent = (err.message || "提交失败") + "，请稍后再试。"; msgEl.hidden = false; })
+            .finally(function () { btn.disabled = false; btn.textContent = "✈ 发布（提交审核）"; });
           } else {
             doPost(null).catch(function (err) { msgEl.textContent = (err.message || "提交失败") + "，请稍后再试。"; msgEl.hidden = false; })
               .finally(function () { btn.disabled = false; btn.textContent = "✈ 发布（提交审核）"; });
@@ -186,14 +192,19 @@ import { SITE_TITLE } from "../../consts";
         var btn = form.querySelector(".upload-btn");
         btn.disabled = true;
         btn.textContent = "提交中…";
-        var fd = new FormData();
-        fd.append("bot-field", form.querySelector("[name=bot-field]").value);
-        fd.append("name", form.querySelector("#f-name").value);
-        fd.append("contact", form.querySelector("#f-contact").value);
-        fd.append("title", form.querySelector("#f-title").value);
-        fd.append("body", form.querySelector("#f-body").value);
-        files.forEach(function (f) { fd.append("files", f); });
-        fetch("/api/submission", { method: "POST", body: fd })
+        msgEl.textContent = "压缩图片中……"; msgEl.hidden = false;
+        window.WistCompress.list(files, function (n, total) {
+          msgEl.textContent = "压缩图片中…… " + n + "/" + total;
+        }).then(function (fl) {
+          var fd = new FormData();
+          fd.append("bot-field", form.querySelector("[name=bot-field]").value);
+          fd.append("name", form.querySelector("#f-name").value);
+          fd.append("contact", form.querySelector("#f-contact").value);
+          fd.append("title", form.querySelector("#f-title").value);
+          fd.append("body", form.querySelector("#f-body").value);
+          fl.forEach(function (f) { fd.append("files", f); });
+          msgEl.textContent = "上传中……";
+          return fetch("/api/submission", { method: "POST", body: fd })
           .then(function (res) {
             return res.json().then(function (d) { return { ok: res.ok, d: d }; });
           })
@@ -213,6 +224,7 @@ import { SITE_TITLE } from "../../consts";
             btn.disabled = false;
             btn.textContent = "🌸 提交回忆";
           });
+        });
       });
     })();
   </script>

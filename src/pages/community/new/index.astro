@@ -174,15 +174,21 @@ import Sidebar from "../../../components/Sidebar.astro";
         };
 
         if (files.length > 0) {
-          var fd = new FormData();
-          for (var i = 0; i < files.length; i++) fd.append("files", files[i]);
-          fetch("/api/upload", { method: "POST", body: fd })
-            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-            .then(function (res) {
-              if (!res.ok) { msgEl.classList.remove("ok"); msgEl.textContent = res.d.error || "附件上传失败"; return; }
-              window.__npUrls = res.d.urls;
-              return doPost(res.d.urls[0]);
-            }).catch(function () { msgEl.classList.remove("ok"); msgEl.textContent = "上传出错，稍后再试"; });
+          msgEl.textContent = "压缩图片中……";
+          window.WistCompress.list(files, function (n, total) {
+            msgEl.textContent = "压缩图片中…… " + n + "/" + total;
+          }).then(function (fl) {
+            var fd = new FormData();
+            for (var i = 0; i < fl.length; i++) fd.append("files", fl[i]);
+            msgEl.textContent = "上传中……";
+            return fetch("/api/upload", { method: "POST", body: fd })
+              .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+              .then(function (res) {
+                if (!res.ok) { msgEl.classList.remove("ok"); msgEl.textContent = res.d.error || "附件上传失败"; return; }
+                window.__npUrls = res.d.urls;
+                return doPost(res.d.urls[0]);
+              });
+          }).catch(function () { msgEl.classList.remove("ok"); msgEl.textContent = "上传出错，稍后再试"; });
         } else {
           doPost(null);
         }

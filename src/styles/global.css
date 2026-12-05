@@ -4231,3 +4231,11 @@ a.pager-btn:hover {
     justify-content: space-around;
   }
 }
+
+/* 审核页管理员快捷入口 */
+.rv-admin-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0.5rem 0 0;
+}

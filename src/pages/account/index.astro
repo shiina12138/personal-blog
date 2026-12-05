@@ -23,7 +23,8 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
           <button class="acct-menu-item" data-sec="fav"><span>⭐</span>我的收藏</button>
           <button class="acct-menu-item" data-sec="invite"><span>🎫</span>我的邀请码</button>
           <a class="acct-menu-item" href="/community/mine/"><span>🏠</span>我的帖子</a>
-          <a class="acct-menu-item" href="/community/review/" id="side-admin" hidden><span>🛡️</span>后台管理</a>
+          <a class="acct-menu-item" href="/admin/" id="side-cms" hidden><span>✍️</span>写文章（后台）</a>
+          <a class="acct-menu-item" href="/community/review/" id="side-admin" hidden><span>🛡️</span>帖子审核</a>
           <button class="acct-menu-item acct-logout" id="logout-btn"><span>🚪</span>退出登录</button>
         </nav>
       </aside>
@@ -198,7 +199,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
         $("ah-username").textContent = "@" + user.username + " · " + String(user.joined || "").slice(0, 10) + " 加入";
         $("ah-bio").textContent = user.bio || "这个人很懒，什么都没留下~";
         renderAvatar(user.avatar, user.nickname || user.username);
-        if (user.isAdmin) { $("ah-admin").hidden = false; $("side-admin").hidden = false; }
+        if (user.isAdmin) { $("ah-admin").hidden = false; $("side-admin").hidden = false; $("side-cms").hidden = false; }
         // 表单
         $("ac-nick").value = user.nickname || "";
         $("ac-username").textContent = user.username;

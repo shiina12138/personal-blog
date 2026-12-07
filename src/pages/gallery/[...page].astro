@@ -23,7 +23,8 @@ export const getStaticPaths = (async ({ paginate }) => {
     postId: "c" + p.id,
     title: p.title,
     date: new Date((p.published_at || "").replace(" ", "T") || "1970-01-01T00:00:00Z"),
-    href: `/community/post/?id=${p.id}`,
+    // 社区详情页已下线（纯相册模式）：不给链接，点图片走全屏灯箱查看
+    href: undefined as string | undefined,
     isCommunity: true,
     urls: [p.cover, ...communityImages(p.body || "")].filter(
       (u): u is string => Boolean(u) && !flagged.has(u)
@@ -168,7 +169,7 @@ const starPos = bigAlbums.map((a, i) => {
             </div>
           ) : (
             <p class="gallery-empty">
-              相册墙还空着～去 <a href="/upload/">投稿</a> 一份带照片的回忆吧。
+              相册墙还空着～先添加一份带照片的回忆吧。
             </p>
           )
         }

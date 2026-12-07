@@ -7,10 +7,6 @@ const posts = (await getCollection("blog")).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
 );
 
-const recentUpdates = (await getCollection("updates"))
-  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
-  .slice(0, 3);
-
 // 按文章数排热门标签
 const tagCounts = new Map<string, number>();
 for (const post of posts) {
@@ -37,63 +33,11 @@ const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
     </ul>
   </section>
 
-  <section class="side-box owner-card" id="owner-card">
-    <img class="owner-avatar" id="oc-avatar" src="/images/avatar.webp" alt={OWNER.name} width="72" height="72" />
-    <p class="owner-name" id="oc-name">{OWNER.name}</p>
-    <p class="owner-role" id="oc-role">{OWNER.role}</p>
-    <p class="owner-bio" id="oc-bio">{OWNER.bio}</p>
-    <a class="owner-home-link" id="oc-link" href="/" hidden>进入个人中心 ›</a>
-  </section>
-  <script is:inline>
-    // 侧栏资料卡：登录后显示当前用户（头像/昵称/等级/签名），访客显示站长卡
-    (function () {
-      var esc = function (s) {
-        return String(s || "").replace(/[&<>"']/g, function (c) {
-          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-        });
-      };
-      fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) {
-        var u = d.user;
-        if (!u) return;
-        var wrap = document.createElement("span");
-        if (u.avatar) {
-          wrap.className = "owner-avatar owner-avatar-dyn";
-          wrap.innerHTML = '<img src="' + esc(u.avatar) + '" alt="" />';
-        } else {
-          var nm = u.nickname || u.username;
-          var ch = esc(nm.trim().charAt(0).toUpperCase() || "?");
-          var h = 0;
-          for (var i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) >>> 0;
-          wrap.className = "owner-avatar owner-avatar-dyn owner-avatar-fb";
-          wrap.style.background = "hsl(" + (h % 360) + ",55%,45%)";
-          wrap.textContent = ch;
-        }
-        var old = document.getElementById("oc-avatar");
-        if (old) old.replaceWith(wrap);
-        var name = document.getElementById("oc-name");
-        if (name) name.textContent = u.nickname || u.username;
-        var role = document.getElementById("oc-role");
-        if (role) role.textContent = "Lv" + u.level + (u.isAdmin ? " · 站长" : " · 社区成员");
-        var bio = document.getElementById("oc-bio");
-        if (bio) bio.textContent = u.bio || "点击下方链接，去完善你的个人资料吧~";
-        var link = document.getElementById("oc-link");
-        if (link) { link.href = "/account/"; link.hidden = false; }
-      });
-    })();
-  </script>
-
-  <section class="side-box">
-    <h3><span>📜</span>最近更新 <a class="more-link" style="margin-left:auto;font-size:.78rem" href="/updates/">全部 ›</a></h3>
-    <ul class="side-posts">
-      {
-        recentUpdates.map((u) => (
-          <li>
-            <a href="/updates/">{u.data.title}</a>
-          </li>
-        ))
-      }
-      {recentUpdates.length === 0 && <li><a href="/updates/">暂无更新记录</a></li>}
-    </ul>
+  <section class="side-box owner-card">
+    <img class="owner-avatar" src="/images/avatar.webp" alt={OWNER.name} width="72" height="72" />
+    <p class="owner-name">{OWNER.name}</p>
+    <p class="owner-role">{OWNER.role}</p>
+    <p class="owner-bio">{OWNER.bio}</p>
   </section>
 
   <section class="side-box">

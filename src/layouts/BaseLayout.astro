@@ -19,11 +19,8 @@ const searchIndex = (await getCollection("blog"))
 const path = Astro.url.pathname;
 const navItems = [
   { href: "/", label: "首页", icon: "🏠" },
-  { href: "/community/", label: "社区", icon: "💬" },
   { href: "/gallery/", label: "相册墙", icon: "🖼️" },
   { href: "/tags/", label: "标签", icon: "🏷️" },
-  { href: "/upload/", label: "投稿", icon: "📮" },
-  { href: "/updates/", label: "更新日志", icon: "📜" },
   { href: "/about/", label: "关于", icon: "ℹ️" },
 ];
 const isActive = (href: string) =>
@@ -71,9 +68,6 @@ const isActive = (href: string) =>
             />
             <div class="search-dropdown" id="search-dropdown" hidden></div>
           </div>
-          <div class="header-user" id="header-user">
-            <!-- 由 JS 按 /api/me 渲染：未登录=登录按钮；已登录=头像+昵称 → /account/ -->
-          </div>
         </div>
       </div>
     </header>
@@ -96,21 +90,6 @@ const isActive = (href: string) =>
     </nav>
     <button class="nav-drawer-handle" id="nav-handle" aria-label="打开导航">☰</button>
 
-    <!-- 访客一次性提醒弹窗（过邀请码后对所有人弹一次，有账户→登录，没账户→注册） -->
-    <div class="gate-remind" id="gate-remind" hidden>
-      <div class="gr-card">
-        <h3>🌸 欢迎来到紫藤回忆录</h3>
-        <p>你已通过邀请码进入。发帖、评论、点赞和收藏需要登录账号哦～</p>
-        <div class="gr-actions">
-          <a class="btn-gradient" href="/community/#join" id="gr-login">我有账户 · 直接登录</a>
-          <a class="btn-pill" href="/community/#register" id="gr-register">我没有账户 · 去注册</a>
-          <button class="link-btn" id="gr-close">稍后再说</button>
-        </div>
-      </div>
-    </div>
-
-    <a class="fab" href="/upload/" title="投稿一份回忆">📮</a>
-
     <!-- 返回顶部：下滑超过一屏出现 -->
     <button class="back-top" id="back-top" aria-label="返回顶部" title="返回顶部" hidden>⬆️</button>
 
@@ -123,32 +102,6 @@ const isActive = (href: string) =>
         <button id="lb-in" title="放大">＋</button>
         <button id="lb-fit" title="复位">1:1</button>
         <button id="lb-close" title="关闭 (Esc)">✕</button>
-      </div>
-    </div>
-
-    <!-- 图片预警确认弹窗：站长标记过的图片，点击先确认再查看 -->
-    <div class="warn-confirm" id="warn-confirm" hidden>
-      <div class="wc-card">
-        <p class="wc-icon">⚠️</p>
-        <p class="wc-text" id="wc-text">该图片涉及裸露或不雅内容</p>
-        <p class="wc-sub">确定要查看这张图片吗？</p>
-        <div class="wc-actions">
-          <button class="btn-pill" id="wc-cancel">取消</button>
-          <button class="btn-gradient" id="wc-ok">仍要查看</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 站长标记图片：提示文案输入弹窗（不用原生 prompt，避免被内嵌浏览器拦截） -->
-    <div class="warn-confirm" id="mark-prompt" hidden>
-      <div class="wc-card">
-        <p class="wc-icon">⚠️</p>
-        <p class="wc-text">给这张图片加预警提示</p>
-        <input class="wc-input" id="wc-note-input" maxlength="100" placeholder="该图片涉及裸露或不雅内容" />
-        <div class="wc-actions">
-          <button class="btn-pill" id="wc-note-cancel">取消</button>
-          <button class="btn-gradient" id="wc-note-ok">确定标记</button>
-        </div>
       </div>
     </div>
 
@@ -187,116 +140,6 @@ const isActive = (href: string) =>
     </script>
 
     <script is:inline>
-      // 右上角全局用户区：全站同步登录态
-      (function () {
-        var box = document.getElementById("header-user");
-        if (!box) return;
-        function esc(s) {
-          return String(s || "").replace(/[&<>"']/g, function (c) {
-            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-          });
-        }
-        function avatarHtml(url, name) {
-          if (url) return '<img src="' + esc(url) + '" alt="" />';
-          var nm = name || "?";
-          var ch = esc(nm.trim().charAt(0).toUpperCase() || "?");
-          var h = 0;
-          for (var i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) >>> 0;
-          return '<span class="hu-fallback" style="background:hsl(' + (h % 360) + ',55%,42%)">' + ch + "</span>";
-        }
-        function render(user) {
-          if (user) {
-            var name = esc(user.nickname || user.username);
-            box.innerHTML =
-              '<a class="hu-profile" href="/account/" title="我的账户">' +
-              avatarHtml(user.avatar, user.nickname || user.username) +
-              '<span class="hu-name">' + name + "</span>" +
-              '<span class="hu-lv">Lv' + (user.level || 0) + "</span></a>";
-          } else {
-            box.innerHTML = '<a class="hu-login" href="/community/#join">登录</a>';
-          }
-        }
-        fetch("/api/me").then(function (r) { return r.json(); }).then(function (d) { render(d.user); })
-          .catch(function () { render(null); });
-      })();
-    </script>
-
-    <script is:inline>
-      // 全局上传前图片压缩：canvas 重编码（画质优先，尽量小体积）
-      window.WistCompress = {
-        file: function (file) {
-          return new Promise(function (resolve) {
-            if (!file || !/^image\//.test(file.type) || /gif/i.test(file.type) || file.size < 300 * 1024) return resolve(file);
-            var url = URL.createObjectURL(file);
-            var im = new Image();
-            im.onload = function () {
-              try {
-                var MAXDIM = 2560;
-                var W = im.naturalWidth, H = im.naturalHeight;
-                var scale = Math.min(1, MAXDIM / Math.max(W, H));
-                var cw = Math.max(1, Math.round(W * scale)), ch = Math.max(1, Math.round(H * scale));
-                var cv = document.createElement("canvas");
-                cv.width = cw; cv.height = ch;
-                cv.getContext("2d").drawImage(im, 0, 0, cw, ch);
-                var isPng = /png/i.test(file.type);
-                // PNG 透明检测（8x8 抽样）：含透明通道保留 PNG，否则转 JPEG
-                var hasAlpha = false;
-                if (isPng) {
-                  try {
-                    var sc = document.createElement("canvas");
-                    sc.width = 8; sc.height = 8;
-                    var sctx = sc.getContext("2d");
-                    sctx.drawImage(im, 0, 0, 8, 8);
-                    var px = sctx.getImageData(0, 0, 8, 8).data;
-                    for (var p = 3; p < px.length; p += 4) { if (px[p] < 250) { hasAlpha = true; break; } }
-                  } catch (e) { hasAlpha = true; }
-                }
-                var finish = function (blob, name) {
-                  URL.revokeObjectURL(url);
-                  if (blob && blob.size < file.size) {
-                    resolve(new File([blob], name, { type: blob.type }));
-                  } else { resolve(file); }
-                };
-                if (isPng && hasAlpha) { cv.toBlob(function (b) { finish(b, file.name); }, "image/png"); return; }
-                // JPEG 逐级降质：0.82 起步，仍 >2.5MB 再降到 0.7 / 0.6，之后缩到 1600px
-                var tryQ = function (q) {
-                  cv.toBlob(function (b) {
-                    if (!b) return resolve(file);
-                    if (b.size > 2.5 * 1024 * 1024 && q > 0.55) return tryQ(q - 0.12);
-                    if (b.size > 4 * 1024 * 1024 && Math.max(cw, ch) > 1600) {
-                      cv.width = Math.round(cw * 1600 / Math.max(cw, ch));
-                      cv.height = Math.round(ch * 1600 / Math.max(cw, ch));
-                      cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
-                      cw = cv.width; ch = cv.height;
-                      return tryQ(0.72);
-                    }
-                    finish(b, file.name.replace(/\.[^.]+$/, "") + ".jpg");
-                  }, "image/jpeg", q);
-                };
-                tryQ(0.82);
-              } catch (e) { URL.revokeObjectURL(url); resolve(file); }
-            };
-            im.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
-            im.src = url;
-          });
-        },
-        // 批量压缩并显示进度，完成后回调
-        list: function (files, onProgress) {
-          var out = [], i = 0;
-          var next = function () {
-            if (i >= files.length) return Promise.resolve(out);
-            return window.WistCompress.file(files[i]).then(function (f) {
-              out.push(f); i++;
-              if (onProgress) onProgress(i, files.length);
-              return next();
-            });
-          };
-          return next();
-        },
-      };
-    </script>
-
-    <script is:inline>
       // 返回顶部按钮：滚动超过约一屏显示
       (function () {
         var b = document.getElementById("back-top");
@@ -307,37 +150,6 @@ const isActive = (href: string) =>
         b.addEventListener("click", function () {
           window.scrollTo({ top: 0, behavior: "smooth" });
         });
-      })();
-    </script>
-
-    <script is:inline>
-      // 过邀请码进入后的欢迎弹窗：对所有人弹一次（无论有无账户——过码即先退出登录态）
-      // 关闭方式任选其一：稍后再说 / 去登录 / 去注册，任何一种都会永久标记不再弹（cookie + localStorage 双保险）
-      (function () {
-        var modal = document.getElementById("gate-remind");
-        if (!modal) return;
-        function markSeen() {
-          try { localStorage.setItem("gate-remind-seen", "1"); } catch (e) {}
-          try { document.cookie = "gate_remind_seen=1; Path=/; Max-Age=31536000; SameSite=Lax"; } catch (e) {}
-        }
-        function seen() {
-          try { if (localStorage.getItem("gate-remind-seen")) return true; } catch (e) {}
-          try { if (/(?:^|;\s*)gate_remind_seen=1/.test(document.cookie)) return true; } catch (e) {}
-          return false;
-        }
-        ["gr-close", "gr-login", "gr-register"].forEach(function (id) {
-          var el = document.getElementById(id);
-          if (el) el.addEventListener("click", function () {
-            markSeen();
-            // 无论是否发生页面跳转（同页锚点不刷新），都先把弹窗关掉
-            modal.hidden = true;
-          });
-        });
-        fetch("/api/gate/status").then(function (r) { return r.json(); }).then(function (s) {
-          if (!s.passed || seen()) return;
-          modal.hidden = false;
-          document.getElementById("gr-close").addEventListener("click", function () { modal.hidden = true; });
-        }).catch(function () {});
       })();
     </script>
 
@@ -382,15 +194,12 @@ const isActive = (href: string) =>
       })();
     </script>
     <script is:inline>
-      // 图片灯箱 + 图片预警确认（全站通用）
-      // - 普通图片：点击 .cp-body 内的 img 或 [data-zoomable] 图片 → 全屏灯箱
-      // - 预警图片：点击 .warn-cover / .warn-thumb-cover 遮罩 → 先弹确认 → 确认后才打开灯箱
+      // 图片灯箱（全站通用）：点击正文/相册图片 → 全屏查看，滚轮缩放、拖动、ESC 关闭
       (function () {
         var wrap = document.getElementById("lb-viewer");
         var img = document.getElementById("lb-img");
         var box = document.getElementById("lb-img-box");
         var scaleEl = document.getElementById("lb-scale");
-        var dlg = document.getElementById("warn-confirm");
         if (!wrap || !img) return;
         var scale = 1, tx = 0, ty = 0, dragging = false, sx = 0, sy = 0, ox = 0, oy = 0, pinchDist = 0;
 
@@ -406,44 +215,8 @@ const isActive = (href: string) =>
           wrap.hidden = false;
         }
         function closeViewer() { wrap.hidden = true; img.removeAttribute("src"); }
-        function closeConfirm() { dlg.hidden = true; }
 
-        window.WistViewer = {
-          open: openViewer,
-          confirm: function (opts) {
-            document.getElementById("wc-text").textContent = opts.note || "该图片涉及裸露或不雅内容";
-            dlg.hidden = false;
-            document.getElementById("wc-ok").onclick = function () { closeConfirm(); openViewer(opts.src); };
-            document.getElementById("wc-cancel").onclick = closeConfirm;
-          },
-          // 站长标记图片的文案输入弹窗（cb(note)：null=取消）
-          promptNote: function (cb) {
-            var pd = document.getElementById("mark-prompt");
-            var input = document.getElementById("wc-note-input");
-            var okBtn = document.getElementById("wc-note-ok");
-            var noBtn = document.getElementById("wc-note-cancel");
-            if (!pd || !input) { cb(null); return; }
-            input.value = "";
-            pd.hidden = false;
-            setTimeout(function () { input.focus(); }, 60);
-            function close() {
-              pd.hidden = true;
-              okBtn.onclick = null;
-              noBtn.onclick = null;
-              input.onkeydown = null;
-            }
-            okBtn.onclick = function () {
-              var v = input.value.trim();
-              close();
-              cb(v || "该图片涉及裸露或不雅内容");
-            };
-            noBtn.onclick = function () { close(); cb(null); };
-            input.onkeydown = function (e) {
-              if (e.key === "Enter") okBtn.onclick();
-              if (e.key === "Escape") { close(); cb(null); }
-            };
-          },
-        };
+        window.WistViewer = { open: openViewer };
 
         document.getElementById("lb-close").addEventListener("click", closeViewer);
         document.getElementById("lb-fit").addEventListener("click", reset);
@@ -452,12 +225,7 @@ const isActive = (href: string) =>
         // 点背景关闭（点图片本体不关，防止误触）
         wrap.addEventListener("click", function (e) { if (e.target === wrap || e.target === box) closeViewer(); });
         document.addEventListener("keydown", function (e) {
-          if (e.key === "Escape") {
-            closeViewer();
-            closeConfirm();
-            var mp = document.getElementById("mark-prompt");
-            if (mp) mp.hidden = true;
-          }
+          if (e.key === "Escape") closeViewer();
         });
         // 滚轮缩放
         wrap.addEventListener("wheel", function (e) {
@@ -497,23 +265,9 @@ const isActive = (href: string) =>
         }, { passive: false });
         img.addEventListener("touchend", function () { dragging = false; pinchDist = 0; });
 
-        // 全局点击委托：预警遮罩 → 确认弹窗；普通图片 → 灯箱
+        // 全局点击委托：相册封面 / 正文图片 → 灯箱
         document.addEventListener("click", function (e) {
           if (e.defaultPrevented) return;
-          var warn = e.target.closest(".warn-cover, .warn-thumb-cover");
-          if (warn) {
-            e.preventDefault();
-            e.stopPropagation();
-            var host = warn.closest(".warn-media, .warn-thumb");
-            if (host && host.getAttribute("data-src")) {
-              window.WistViewer.confirm({
-                src: host.getAttribute("data-src"),
-                note: host.getAttribute("data-note"),
-              });
-            }
-            return;
-          }
-          // 相册墙封面 / 星图卡片封面：点图全屏查看，点标题进相册
           var gal = e.target.closest(".gallery-item > img, .star-card img");
           if (gal && gal.getAttribute("src")) {
             e.preventDefault();
@@ -526,150 +280,6 @@ const isActive = (href: string) =>
             window.WistViewer.open(new URL(im.getAttribute("src"), location.origin).href);
           }
         });
-      })();
-    </script>
-
-    <script is:inline>
-      // 运行时图片增强：静态页（文章/相册墙/星图）的预警遮罩 + 站长单图标记按钮
-      // 帖子详情页是 JS 动态渲染的，由 MutationObserver 兜底补跑
-      (function () {
-        var DEFAULT_NOTE = "该图片涉及裸露或不雅内容";
-        var FLAGS = {}; // canon(url) -> note
-        var PIC_SEL = ".prose img, .article-cover, .gallery-item > img, .star-card img";
-        var IS_ADMIN = false;
-
-        function esc(s) {
-          return String(s || "").replace(/[&<>"']/g, function (c) {
-            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-          });
-        }
-        function canon(u) {
-          try { var x = new URL(u, location.origin); return x.origin + x.pathname; } catch (e) { return String(u || ""); }
-        }
-        function abs(u) {
-          try { return new URL(u, location.origin).href; } catch (e) { return u; }
-        }
-        function wrapHost(img) {
-          var host = img.closest(".mark-host");
-          if (host) return host;
-          host = document.createElement("span");
-          host.className = "mark-host";
-          img.parentNode.insertBefore(host, img);
-          host.appendChild(img);
-          return host;
-        }
-        function wrapWarn(host, img, src, note) {
-          if (img.closest(".warn-media")) return;
-          var fig = document.createElement("figure");
-          fig.className = "warn-media";
-          fig.setAttribute("data-src", src);
-          fig.setAttribute("data-note", note);
-          img.classList.add("warn-blur");
-          fig.appendChild(img);
-          var cap = document.createElement("figcaption");
-          cap.className = "warn-cover";
-          cap.innerHTML = '<span class="warn-emoji">⚠️</span><b>' + esc(note) + '</b><i>点击确认查看</i>';
-          fig.appendChild(cap);
-          host.appendChild(fig);
-        }
-        function unwrapWarn(host) {
-          var fig = host.classList.contains("warn-media") ? host : host.querySelector(".warn-media");
-          if (!fig) return;
-          var img = fig.querySelector("img");
-          if (img) {
-            img.classList.remove("warn-blur");
-            fig.parentNode.insertBefore(img, fig);
-          }
-          fig.remove();
-        }
-        function addMarkBtn(host, img) {
-          if (host.querySelector(".img-mark-btn")) return;
-          var src = abs(img.getAttribute("src") || "");
-          if (!src || !/^(https?:|\/)/i.test(src)) return;
-          var btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "img-mark-btn";
-          btn.title = "站长：给这张图片加 / 取消预警提示";
-          function refresh() { btn.textContent = FLAGS[canon(src)] ? "取消标记" : "⚠️ 标记"; }
-          btn.addEventListener("click", function (e) {
-            e.preventDefault();
-            e.stopPropagation();
-            if (FLAGS[canon(src)]) {
-              fetch("/api/review/flag-image", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "unflag", url: src }),
-              })
-                .then(function (r) { return r.json(); })
-                .then(function (d) {
-                  if (!d.ok) { alert(d.error || "操作失败"); return; }
-                  delete FLAGS[canon(src)];
-                  unwrapWarn(host);
-                  refresh();
-                })
-                .catch(function () { alert("网络错误，请稍后再试"); });
-            } else {
-              window.WistViewer.promptNote(function (note) {
-                if (note === null) return;
-                fetch("/api/review/flag-image", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ action: "flag", url: src, note: note }),
-                })
-                  .then(function (r) { return r.json(); })
-                  .then(function (d) {
-                    if (!d.ok) { alert(d.error || "操作失败"); return; }
-                    FLAGS[canon(src)] = d.note || DEFAULT_NOTE;
-                    wrapWarn(host, img, src, FLAGS[canon(src)]);
-                    refresh();
-                  })
-                  .catch(function () { alert("网络错误，请稍后再试"); });
-              });
-            }
-          });
-          host.appendChild(btn);
-          refresh();
-        }
-        function enhance() {
-          // 1) 已标记图片套模糊遮罩
-          document.querySelectorAll(PIC_SEL).forEach(function (img) {
-            if (img.closest(".warn-media")) return;
-            var src = img.getAttribute("src");
-            if (!src) return;
-            var note = FLAGS[canon(src)];
-            if (!note) return;
-            wrapWarn(wrapHost(img), img, abs(src), note);
-          });
-          // 2) 站长：给每张图片注入标记按钮（详情页渲染的 warn-media 里也注入）
-          if (IS_ADMIN) {
-            document.querySelectorAll(PIC_SEL).forEach(function (img) {
-              if (!img.getAttribute("src")) return;
-              var host = img.closest(".warn-media") || wrapHost(img);
-              addMarkBtn(host, img);
-            });
-          }
-        }
-
-        fetch("/api/image-flags")
-          .then(function (r) { return r.json(); })
-          .then(function (d) { (d.flags || []).forEach(function (f) { FLAGS[canon(f.url)] = f.note; }); })
-          .catch(function () {})
-          .then(function () {
-            enhance();
-            fetch("/api/me")
-              .then(function (r) { return r.json(); })
-              .then(function (d) {
-                IS_ADMIN = !!(d.user && d.user.isAdmin);
-                if (IS_ADMIN) enhance();
-              })
-              .catch(function () {});
-            // 动态渲染页面（帖子详情/信息流缩略图）图片后到：DOM 变更后补跑
-            var t = null;
-            new MutationObserver(function () {
-              clearTimeout(t);
-              t = setTimeout(enhance, 250);
-            }).observe(document.body, { childList: true, subtree: true });
-          });
       })();
     </script>
   </body>

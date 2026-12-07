@@ -26,11 +26,3 @@ export const OWNER = {
 
 // 默认作者（投稿人未署名时展示）
 export const DEFAULT_AUTHOR = "匿名回忆人";
-
-// Giscus 评论配置：按 https://giscus.app 生成后填入，repo 填了即自动启用评论区
-export const GISCUS = {
-  repo: "", // 例："shiina12138/personal-blog"
-  repoId: "", // giscus.app 页面生成
-  category: "Announcements",
-  categoryId: "", // giscus.app 页面生成
-};

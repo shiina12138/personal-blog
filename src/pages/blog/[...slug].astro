@@ -1,7 +1,6 @@
 ---
 import { getCollection, render } from "astro:content";
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import Comment from "../../components/Comment.astro";
 import { DEFAULT_AUTHOR } from "../../consts";
 import { img } from "../../lib/images";
 
@@ -66,7 +65,6 @@ const author = post.data.author ?? DEFAULT_AUTHOR;
         <Content />
       </div>
     </article>
-    <Comment />
   </div>
 </BaseLayout>
 

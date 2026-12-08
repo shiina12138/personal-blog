@@ -1,11 +1,10 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import Sidebar from "../../components/Sidebar.astro";
 ---
 
 <BaseLayout title="更新日志" description="网站更新记录，见证紫藤回忆录的成长">
   <div class="page-body">
-    <div class="layout">
+    <div class="layout layout-full">
       <div class="layout-main">
         <section class="tag-page-header">
           <h1>📜 更新日志</h1>
@@ -41,7 +40,6 @@ import Sidebar from "../../components/Sidebar.astro";
         <ol class="changelog-list" id="upd-list"></ol>
         <div style="padding-bottom:3rem"></div>
       </div>
-      <Sidebar />
     </div>
   </div>
 

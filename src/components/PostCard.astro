@@ -20,6 +20,11 @@ interface Props {
 }
 const { post } = Astro.props;
 const dateStr = post.data.date.toISOString().slice(0, 10);
+
+// 生成式封面：无封面文章用「标题首字 + 分类色渐变」生成底卡，避免看起来像坏图
+const COVER_HUES = [262, 222, 330, 190, 28, 150]; // 紫 / 蓝 / 粉 / 青 / 橙 / 绿
+const hue = COVER_HUES[Math.floor(post.data.date.valueOf() / 86400000) % COVER_HUES.length];
+const firstChar = (post.data.title || "🌸").trim().charAt(0) || "🌸";
 ---
 
 <article class="post-card">
@@ -28,7 +33,10 @@ const dateStr = post.data.date.toISOString().slice(0, 10);
       post.data.cover ? (
         <img src={img(post.data.cover, 640)} alt="" loading="lazy" decoding="async" width="640" height="400" />
       ) : (
-        <div class="cover-fallback">🌸</div>
+        <div class="cover-fallback cover-generated" style={`--h:${hue}`}>
+          <span class="cover-gen-char">{firstChar}</span>
+          <span class="cover-gen-date">{dateStr}</span>
+        </div>
       )
     }
     {

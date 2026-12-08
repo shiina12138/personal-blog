@@ -19,6 +19,7 @@ const author = post.data.author ?? DEFAULT_AUTHOR;
 ---
 
 <BaseLayout title={post.data.title} description={post.data.description}>
+  <div class="read-progress" id="read-progress" aria-hidden="true"></div>
   <div class="article-narrow">
     <a class="back-link" href="/">← 返回首页</a>
     <article>
@@ -110,4 +111,18 @@ const author = post.data.author ?? DEFAULT_AUTHOR;
       update();
     }
   }
+</script>
+<script is:inline>
+  // 阅读进度条：顶部 3px 渐变条随滚动填充
+  (function () {
+    var bar = document.getElementById("read-progress");
+    if (!bar) return;
+    var update = function () {
+      var h = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.width = (h > 0 ? Math.min(100, (window.scrollY / h) * 100) : 0) + "%";
+    };
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    update();
+  })();
 </script>

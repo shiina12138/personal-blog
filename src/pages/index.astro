@@ -15,6 +15,8 @@ import { img, extractImages } from "../lib/images";
 const posts = (await getCollection("blog")).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
 );
+// 首页只展示最新 6 篇（3 列网格正好两行满），其余通过标签页与搜索可达
+const homePosts = posts.slice(0, 6);
 
 // 精选相册：封面 + 正文里的插图都算
 const galleryItems = posts.flatMap((p) => {
@@ -33,7 +35,7 @@ const featured = galleryItems.slice(0, 8);
       <div class="hero-text">
         <h1 class="hero-title">{HERO_TITLE}</h1>
         <p class="hero-sub">{HERO_SUBTITLE}</p>
-        <a class="hero-cta" href="/upload/">📮 上传我的回忆</a>
+        <a class="hero-cta" href="/gallery/">🖼️ 浏览相册墙</a>
       </div>
       <p class="hero-poem">
         {HERO_POEM_LINES.map((line) => <span>{line}</span>)}
@@ -51,9 +53,9 @@ const featured = galleryItems.slice(0, 8);
             <a class="more-link" href="/tags/">更多 ›</a>
           </div>
           <div class="post-grid">
-            {posts.map((post) => <PostCard post={post} />)}
+            {homePosts.map((post) => <PostCard post={post} />)}
             {
-              posts.length === 0 && (
+              homePosts.length === 0 && (
                 <p class="side-empty">还没有文章，点右下角 ✏️ 去后台写第一篇吧。</p>
               )
             }

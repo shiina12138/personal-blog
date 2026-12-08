@@ -1,12 +1,11 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import Sidebar from "../../components/Sidebar.astro";
 import { SITE_TITLE, OWNER } from "../../consts";
 ---
 
 <BaseLayout title="关于" description={`关于 ${SITE_TITLE}`}>
   <div class="page-body">
-    <div class="layout">
+    <div class="layout layout-full">
       <div class="layout-main">
         <section class="tag-page-header">
           <h1>ℹ️ 关于本站</h1>
@@ -41,7 +40,6 @@ import { SITE_TITLE, OWNER } from "../../consts";
           </blockquote>
         </div>
       </div>
-      <Sidebar />
     </div>
   </div>
 </BaseLayout>

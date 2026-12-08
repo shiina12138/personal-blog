@@ -1,12 +1,11 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import Sidebar from "../../components/Sidebar.astro";
 import { SITE_TITLE } from "../../consts";
 ---
 
 <BaseLayout title="投稿回忆" description={`向 ${SITE_TITLE} 投稿你的回忆，审核通过后展示在首页与相册墙`}>
   <div class="page-body">
-    <div class="layout">
+    <div class="layout layout-full">
       <div class="layout-main">
         <section class="tag-page-header">
           <h1>📮 投稿回忆</h1>
@@ -94,7 +93,6 @@ import { SITE_TITLE } from "../../consts";
           </section>
         </div>
       </div>
-      <Sidebar />
     </div>
   </div>
 

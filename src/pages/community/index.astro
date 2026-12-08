@@ -165,6 +165,17 @@ import Sidebar from "../../components/Sidebar.astro";
         $("member-greeting").hidden = !logged;
         $("ch-publish").hidden = !logged;
         $("ch-login").hidden = logged;
+        if (!logged) {
+          // 访客第一屏就能看到登录注册：把面板提到信息流上方（登录后归位）
+          var joinSec = document.getElementById("join");
+          var feedSec = document.getElementById("feed-list");
+          if (joinSec && feedSec) {
+            var feedBox = feedSec.closest(".side-box");
+            if (feedBox && joinSec.nextElementSibling !== feedBox) {
+              feedBox.parentNode.insertBefore(joinSec, feedBox);
+            }
+          }
+        }
         if (logged) {
           $("mg-name").textContent = user.nickname || user.username;
           $("mg-level").innerHTML = user ? " " + lvBadge(user.level) : "";

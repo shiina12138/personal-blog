@@ -18,6 +18,9 @@ export const getStaticPaths = (async ({ paginate }) => {
   // 社区正文是纯文本，附件 URL 直接内嵌其中
   const IMG_RE = /https?:\/\/[^\s"'<>()\\]+?\.(?:jpe?g|png|webp|gif)(?:\?[^\s"'<>()\\]*)?/gi;
   const communityImages = (body: string): string[] => body.match(IMG_RE) || [];
+  // 只收真正的图片链接：过滤掉 mp3/mp4 等音视频附件（否则会被当封面渲染成破图）
+  const isImgUrl = (u: string | undefined | null): u is string =>
+    Boolean(u) && /\.(jpe?g|png|webp|gif)(\?|$)/i.test(String(u).split("?")[0]);
 
   const communityAlbums = (comm.posts || []).map((p) => ({
     postId: "c" + p.id,
@@ -26,14 +29,14 @@ export const getStaticPaths = (async ({ paginate }) => {
     href: `/community/post/?id=${p.id}`,
     isCommunity: true,
     urls: [p.cover, ...communityImages(p.body || "")].filter(
-      (u): u is string => Boolean(u) && !flagged.has(u)
+      (u): u is string => isImgUrl(u) && !flagged.has(u)
     ),
   }));
 
   // ---------- 博客文章相册（原有逻辑） ----------
   const blogAlbums = posts.map((p) => {
     const urls = [p.data.cover, ...extractImages(p.body)].filter(
-      (u): u is string => Boolean(u)
+      (u): u is string => isImgUrl(u)
     );
     return {
       postId: p.id,
@@ -90,6 +93,10 @@ function hash(str: string): number {
   for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
   return h;
 }
+// 星图画布：少于 3 颗星不值得占一块 400px 的画布——改渲染普通卡片；足够多时画布高度按行数自适应
+const showStarfield = bigAlbums.length >= 3;
+const starRows = Math.max(1, Math.ceil(bigAlbums.length / 5));
+const starfieldHeight = Math.min(720, Math.max(300, starRows * 230));
 const COLS = 5;
 const starPos = bigAlbums.map((a, i) => {
   const h1 = hash(a.postId);
@@ -117,13 +124,13 @@ const starPos = bigAlbums.map((a, i) => {
         </section>
 
         {
-          bigAlbums.length > 0 && (
+          bigAlbums.length > 0 && showStarfield && (
             <section class="starfield-section">
               <h2 class="starfield-title">✨ 星图相册</h2>
               <p class="starfield-hint">
                 超过 30 张照片的回忆化作星辰：悬浮查看封面，拖动摆放位置，点击进入相册
               </p>
-              <div class="starfield" id="starfield">
+              <div class="starfield" id="starfield" style={`height:${starfieldHeight}px`}>
                 {bigAlbums.map((a, i) => (
                   <a
                     class="star"
@@ -140,6 +147,28 @@ const starPos = bigAlbums.map((a, i) => {
                       <strong>{a.title}</strong>
                       <em>{a.count} 张照片 · 点击进入</em>
                     </span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          )
+        }
+
+        {
+          bigAlbums.length > 0 && !showStarfield && (
+            <section class="starfield-section">
+              <h2 class="starfield-title">✨ 大相册</h2>
+              <p class="starfield-hint">超过 30 张照片的回忆 · 共 {bigAlbums.length} 个</p>
+              <div class="gallery-grid">
+                {bigAlbums.map((a) => (
+                  <a class="gallery-item" href={a.href} title={a.title}>
+                    {a.cover ? (
+                      <img src={thumb(a.cover, 480)} alt={a.title} loading="lazy" decoding="async" />
+                    ) : (
+                      <span class="gallery-placeholder">📷</span>
+                    )}
+                    <span class="gallery-title">{a.title}</span>
+                    <span class="gallery-count">{a.count} 张</span>
                   </a>
                 ))}
               </div>

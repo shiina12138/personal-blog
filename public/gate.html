@@ -17,6 +17,35 @@
     font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
     color: #ece9f7;
     padding: 1rem;
+    position: relative;
+  }
+  /* 淡淡的星点层，呼应站内紫藤夜景 */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      radial-gradient(1.5px 1.5px at 12% 22%, rgba(255,255,255,.5), transparent 60%),
+      radial-gradient(1px 1px at 28% 64%, rgba(255,255,255,.4), transparent 60%),
+      radial-gradient(1.5px 1.5px at 45% 14%, rgba(199,180,255,.45), transparent 60%),
+      radial-gradient(1px 1px at 63% 46%, rgba(255,255,255,.35), transparent 60%),
+      radial-gradient(1.5px 1.5px at 78% 70%, rgba(199,180,255,.4), transparent 60%),
+      radial-gradient(1px 1px at 88% 28%, rgba(255,255,255,.45), transparent 60%),
+      radial-gradient(1px 1px at 20% 86%, rgba(255,255,255,.3), transparent 60%),
+      radial-gradient(1.5px 1.5px at 55% 82%, rgba(255,255,255,.35), transparent 60%),
+      radial-gradient(1px 1px at 70% 10%, rgba(255,255,255,.4), transparent 60%),
+      radial-gradient(1px 1px at 36% 38%, rgba(199,180,255,.35), transparent 60%);
+  }
+  @keyframes gate-shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(7px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(3px); }
+  }
+  .card.shake { animation: gate-shake 0.45s ease; }
+  .msg.err::before { margin-right: 0.2em; }
   }
   .card {
     width: 100%;
@@ -45,7 +74,7 @@
     transition: border-color 0.2s;
   }
   input:focus { border-color: #a78bfa; }
-  input::placeholder { color: #6b6287; letter-spacing: 0.15em; font-size: 0.95rem; }
+  input::placeholder { color: #8f86ab; letter-spacing: 0.15em; font-size: 0.95rem; }
   button {
     width: 100%;
     margin-top: 1rem;
@@ -63,7 +92,7 @@
   button:disabled { opacity: 0.6; cursor: wait; }
   .msg { min-height: 1.4rem; margin-top: 1rem; font-size: 0.88rem; color: #f87171; }
   .msg.ok { color: #86efac; }
-  .hint { margin-top: 1.2rem; color: #6b6287; font-size: 0.78rem; line-height: 1.6; }
+  .hint { margin-top: 1.2rem; color: #8f86ab; font-size: 0.8125rem; line-height: 1.6; }
   .hint.contact { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid rgba(167, 139, 250, 0.18); color: #9d94b8; }
   .hint.contact a { color: #a78bfa; text-decoration: none; }
   .hint.contact a:hover { text-decoration: underline; }
@@ -77,12 +106,12 @@
     <h1>紫藤回忆录</h1>
     <p class="sub">这是班级的私人回忆空间<br />请输入今日邀请码进入</p>
     <form id="gate-form">
-      <input id="code" maxlength="8" autocomplete="off" placeholder="八位邀请码" required />
+      <input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="八位邀请码" required />
       <button type="submit" id="go">进 入</button>
     </form>
     <p class="msg" id="msg"></p>
     <p class="hint" id="fails-hint" hidden></p>
-    <p class="hint">邀请码每天更换 · 向站长或已认证的成员获取<br />连续输错 7 次将限制本次 IP 访问</p>
+    <p class="hint">为什么要邀请码？——这是班级的私人空间，门禁只为保护大家的照片与文字不被陌生人翻看。<br />过码一次长期通行，无需重复输入；邀请码每日更换，请向站长或已认证的成员获取<br />连续输错 7 次将限制本次 IP 访问</p>
     <p class="hint contact">📮 没有邀请码？联系站长获取：<br />
       <a href="mailto:3122099612@qq.com">3122099612@qq.com</a>
       &nbsp;/&nbsp;
@@ -115,10 +144,14 @@
         var btn = $("go");
         btn.disabled = true;
         $("msg").textContent = "";
+        // 粘贴的邀请码可能带空格/全角空格：统一去除后再提交
+        var codeEl = $("code");
+        var code = codeEl.value.replace(/[\s\u3000]+/g, "");
+        codeEl.value = code;
         fetch("/api/gate/verify", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code: $("code").value.trim() }),
+          body: JSON.stringify({ code: code }),
         }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
           .then(function (res) {
             btn.disabled = false;
@@ -129,12 +162,17 @@
                 '<p class="sub">该 IP 因多次输入错误邀请码已被暂时屏蔽<br />请联系站长解除限制</p>';
               return;
             }
-            $("msg").textContent = esc(res.d.error || "邀请码不正确");
+            $("msg").className = "msg err";
+            $("msg").textContent = "⚠️ " + esc(res.d.error || "邀请码不正确");
+            var card = document.querySelector(".card");
+            card.classList.remove("shake");
+            void card.offsetWidth;
+            card.classList.add("shake");
             if (typeof res.d.fails === "number") {
               $("fails-hint").hidden = false;
               $("fails-hint").textContent = "⚠️ 本 IP 已错误 " + res.d.fails + " / " + res.d.max + " 次";
             }
-          }).catch(function () { btn.disabled = false; $("msg").textContent = "网络错误，稍后再试"; });
+          }).catch(function () { btn.disabled = false; $("msg").className = "msg err"; $("msg").textContent = "⚠️ 网络错误，稍后再试"; });
       });
     })();
   </script>

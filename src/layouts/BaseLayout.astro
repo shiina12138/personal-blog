@@ -60,7 +60,8 @@ const isActive = (href: string) =>
           }
         </nav>
         <div class="header-actions">
-          <div class="search-box">
+          <button class="search-toggle" id="search-toggle" aria-label="搜索" title="搜索">🔍</button>
+          <div class="search-box" id="search-box">
             <span class="search-icon">🔍</span>
             <input
               id="site-search"
@@ -82,19 +83,21 @@ const isActive = (href: string) =>
       <slot />
     </main>
 
-    <!-- 窄屏左侧滑出导航（鼠标靠近左边缘或点 ☰ 显示） -->
-    <div class="nav-drawer-zone" id="nav-zone" aria-hidden="true"></div>
-    <nav class="nav-drawer" id="nav-drawer" aria-label="侧边导航">
-      {
-        navItems.map((item) => (
-          <a href={item.href} class:list={[{ active: isActive(item.href) }]}>
-            <span aria-hidden="true">{item.icon}</span>
-            {item.label}
-          </a>
-        ))
-      }
+    <!-- 移动端底部标签栏（窄屏时代替顶部导航；预留 iOS 安全区） -->
+    <nav class="tab-bar" aria-label="底部导航">
+      {[
+        { href: "/", label: "首页", icon: "🏠" },
+        { href: "/community/", label: "社区", icon: "💬" },
+        { href: "/gallery/", label: "相册", icon: "🖼️" },
+        { href: "/upload/", label: "投稿", icon: "📮" },
+        { href: "/account/", label: "我的", icon: "👤" },
+      ].map((item) => (
+        <a href={item.href} class:list={[{ active: isActive(item.href) }]}>
+          <span aria-hidden="true">{item.icon}</span>
+          {item.label}
+        </a>
+      ))}
     </nav>
-    <button class="nav-drawer-handle" id="nav-handle" aria-label="打开导航">☰</button>
 
     <!-- 访客一次性提醒弹窗（过邀请码后对所有人弹一次，有账户→登录，没账户→注册） -->
     <div class="gate-remind" id="gate-remind" hidden>
@@ -153,35 +156,42 @@ const isActive = (href: string) =>
     </div>
 
     <footer class="site-footer">
-      <div class="footer-inner">
-        <p class="footer-brand" style="margin:0">
-          <span>🌸</span>
-          <span>{SITE_TITLE} ｜ 记录青春，珍藏回忆</span>
-        </p>
-        <p style="margin:0">
-          <span class="footer-love">♥</span> 致我们永不散场的青春 <span class="footer-love">♥</span>
-          <span style="opacity:.6"> · © {new Date().getFullYear()} {SITE_TITLE}</span>
-        </p>
+      <div class="footer-inner footer-grid">
+        <div class="footer-col footer-brand-col">
+          <p class="footer-brand"><span>🌸</span><span>{SITE_TITLE}</span></p>
+          <p class="footer-desc">记录青春，珍藏回忆——把那些闪闪发光的日子，一朵一朵挂上紫藤花架。</p>
+        </div>
+        <nav class="footer-col footer-nav" aria-label="页脚导航">
+          <a href="/">首页</a>
+          <a href="/community/">社区</a>
+          <a href="/gallery/">相册墙</a>
+          <a href="/tags/">标签</a>
+          <a href="/about/">关于</a>
+        </nav>
+        <div class="footer-col footer-meta">
+          <p><a href="/about/">联系我们</a></p>
+          <p><span class="footer-love">♥</span> 致我们永不散场的青春</p>
+          <p style="opacity:.6">© {new Date().getFullYear()} {SITE_TITLE}</p>
+        </div>
       </div>
     </footer>
 
     <script is:inline>
-      // 左侧滑出导航：鼠标靠近左边缘滑出，点击 ☰ 切换，选完自动收起
+      // 移动端搜索：点放大镜展开整行搜索框，选中项或点外部收起
       (function () {
-        var zone = document.getElementById("nav-zone");
-        var drawer = document.getElementById("nav-drawer");
-        var handle = document.getElementById("nav-handle");
-        if (!zone || !drawer || !handle) return;
-        function open() { drawer.classList.add("open"); }
-        function close() { drawer.classList.remove("open"); }
-        zone.addEventListener("mouseenter", open);
-        drawer.addEventListener("mouseleave", close);
-        handle.addEventListener("click", function () { drawer.classList.toggle("open"); });
-        drawer.addEventListener("click", function (e) {
-          if (e.target.closest("a")) close();
+        var btn = document.getElementById("search-toggle");
+        var box = document.getElementById("search-box");
+        if (!btn || !box) return;
+        btn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          var open = box.classList.toggle("open");
+          if (open) {
+            var input = box.querySelector("input");
+            if (input) setTimeout(function () { input.focus(); }, 60);
+          }
         });
         document.addEventListener("click", function (e) {
-          if (!e.target.closest(".nav-drawer") && !e.target.closest(".nav-drawer-handle") && !e.target.closest(".nav-drawer-zone")) close();
+          if (!e.target.closest(".search-box") && !e.target.closest(".search-toggle")) box.classList.remove("open");
         });
       })();
     </script>
@@ -297,14 +307,20 @@ const isActive = (href: string) =>
     </script>
 
     <script is:inline>
-      // 返回顶部按钮：滚动超过约一屏显示
+      // 返回顶部按钮：滚动超过约一屏显示；投稿悬浮按钮：向下滚隐藏、向上滚显示（避免压住页面按钮）
       (function () {
         var b = document.getElementById("back-top");
-        if (!b) return;
-        var toggle = function () { b.hidden = window.scrollY < 480; };
+        var fab = document.querySelector(".fab");
+        var lastY = 0;
+        var toggle = function () {
+          var y = window.scrollY;
+          if (b) b.hidden = y < 480;
+          if (fab) fab.classList.toggle("fab-hidden", y > lastY && y > 320);
+          lastY = y;
+        };
         window.addEventListener("scroll", toggle, { passive: true });
         toggle();
-        b.addEventListener("click", function () {
+        if (b) b.addEventListener("click", function () {
           window.scrollTo({ top: 0, behavior: "smooth" });
         });
       })();
@@ -670,6 +686,85 @@ const isActive = (href: string) =>
               t = setTimeout(enhance, 250);
             }).observe(document.body, { childList: true, subtree: true });
           });
+      })();
+    </script>
+    <script is:inline>
+      // 图片加载失败兜底：坏链统一换成紫藤渐变占位图，避免浏览器默认破图标
+      (function () {
+        var FALLBACK =
+          "data:image/svg+xml;charset=utf-8," +
+          encodeURIComponent(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a2148"/><stop offset="1" stop-color="#171330"/></linearGradient></defs><rect width="480" height="360" fill="url(#g)"/><text x="240" y="172" font-size="52" text-anchor="middle">🌸</text><text x="240" y="218" font-size="18" text-anchor="middle" fill="#8f86ab" font-family="sans-serif">图片走丢了</text></svg>'
+          );
+        document.addEventListener(
+          "error",
+          function (e) {
+            var t = e.target;
+            if (t && t.tagName === "IMG" && !t.dataset.fallback) {
+              t.dataset.fallback = "1";
+              t.src = FALLBACK;
+              t.removeAttribute("srcset");
+            }
+          },
+          true
+        );
+      })();
+    </script>
+    <script is:inline>
+      // 自定义文件选择器：多文件 input 统一替换为「选择按钮 + 文件名列表 + 拖拽区」
+      (function () {
+        function fmt(n) {
+          return n > 1024 * 1024 ? (n / 1024 / 1024).toFixed(1) + "MB" : Math.max(1, Math.round(n / 1024)) + "KB";
+        }
+        function esc(s) {
+          return String(s || "").replace(/[&<>"']/g, function (c) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+          });
+        }
+        function enhance(inp) {
+          if (inp.dataset.customized) return;
+          inp.dataset.customized = "1";
+          var wrap = document.createElement("div");
+          wrap.className = "filepick";
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "filepick-btn";
+          btn.textContent = "📁 选择文件";
+          var tip = document.createElement("span");
+          tip.className = "filepick-tip";
+          tip.textContent = "也可以把文件直接拖到这里";
+          var list = document.createElement("div");
+          list.className = "filepick-list";
+          inp.parentNode.insertBefore(wrap, inp);
+          wrap.append(btn, tip, list, inp);
+          btn.addEventListener("click", function () { inp.click(); });
+          ["dragover", "dragenter"].forEach(function (ev) {
+            btn.addEventListener(ev, function (e) { e.preventDefault(); btn.classList.add("drag"); });
+          });
+          ["dragleave", "drop"].forEach(function (ev) {
+            btn.addEventListener(ev, function () { btn.classList.remove("drag"); });
+          });
+          btn.addEventListener("drop", function (e) {
+            e.preventDefault();
+            if (e.dataTransfer && e.dataTransfer.files.length) {
+              try { inp.files = e.dataTransfer.files; } catch (err) { /* 老浏览器忽略 */ }
+              inp.dispatchEvent(new Event("change"));
+            }
+          });
+          function render() {
+            var fs = Array.prototype.slice.call(inp.files || []);
+            list.innerHTML = fs.length
+              ? fs.map(function (f) { return '<span class="filepick-item">' + esc(f.name) + " <i>" + fmt(f.size) + "</i></span>"; }).join("")
+              : '<span class="filepick-empty">未选择文件</span>';
+          }
+          inp.addEventListener("change", render);
+          render();
+        }
+        function scan() {
+          document.querySelectorAll('input[type="file"][multiple]').forEach(enhance);
+        }
+        scan();
+        new MutationObserver(function () { scan(); }).observe(document.body, { childList: true, subtree: true });
       })();
     </script>
   </body>
